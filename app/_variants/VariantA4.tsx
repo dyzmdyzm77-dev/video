@@ -52,6 +52,7 @@ import { AUTO_HIDE_MS, useAutoHide } from "../components/useAutoHide";
 import { useDimSync } from "../components/dimSync";
 import AndroidNav from "../components/AndroidNav";
 import SideRail, {
+  duoTabBottom,
   headerTopGap,
   sideRailFrame,
   sideRailColumn,
@@ -448,6 +449,10 @@ export default function VariantA4({
   // 위아래 가짜 시스템 바 표시 여부. 기본은 숨긴 몰입 상태(LIVE 칩으로 토글).
   // 단 데스크톱 진입(initialChrome)이면 켠 채로 시작한다.
   const [chromeVisible, setChromeVisible] = useState(initialChrome);
+  const tabBottom = duoTabBottom(
+    sideRail,
+    platform === "android" && chromeVisible,
+  );
   // 녹화 모드 REC 칩 — 예전엔 가짜 시스템 바(chromeVisible)를 같이 토글했는데,
   // 이제 시간바(플레이어 버튼+눈금 타임라인)만 숨긴다/보인다로 바뀐다. 기본은
   // 보임. 헤더의 REC+날짜 행은 이 상태와 무관하게 항상 남아 다시 누를 수 있다.
@@ -1402,7 +1407,10 @@ export default function VariantA4({
           style={{ height: `${SIDE_RAIL_BOTTOM}px` }}
         />
       ) : (
-      <nav className="mx-auto mt-auto w-full border-t border-[#EBEBEB] bg-white">
+      <nav
+        className="mx-auto mt-auto w-full border-t border-[#EBEBEB] bg-white"
+        style={{ paddingBottom: tabBottom }}
+      >
         <ul
           className="mx-auto grid w-full max-w-[480px] grid-cols-4 items-center"
           style={{ height: "60px" }}
@@ -1430,7 +1438,9 @@ export default function VariantA4({
           ]}
         />
       ) : (
-        <AndroidNav platform={platform} chromeVisible={chromeVisible} />
+        !sideRail.duo && (
+          <AndroidNav platform={platform} chromeVisible={chromeVisible} />
+        )
       )}
     </div>
   );

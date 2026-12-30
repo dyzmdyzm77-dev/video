@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { BASE } from "../basePath";
 import AndroidNav from "../components/AndroidNav";
 import SideRail, {
+  duoTabBottom,
   headerTopGap,
   readSideRail,
   sideRailFrame,
@@ -322,6 +323,10 @@ export function Inner({
   const [chromeVisible, setChromeVisible] = useState(initialChrome);
   // iPhone Duo 면 상태바·하단 탭바가 오른쪽 레일로 간다.
   const sideRail = useSideRail();
+  const tabBottom = duoTabBottom(
+    sideRail,
+    platform === "android" && chromeVisible,
+  );
   const [stamp, setStamp] = useState<string>("");
   const [zones, setZones] = useState<Zone[]>([
     { id: 1, name: "1층 회의실", status: "armed", expanded: true },
@@ -864,7 +869,7 @@ export function Inner({
           className="pointer-events-none absolute inset-x-0 z-10"
           style={{
             // 레일이 서면 탭바가 아래에 없다 — 홈 인디케이터 위로.
-            bottom: sideRail.rail ? `${SIDE_RAIL_BOTTOM - 20}px` : "60px",
+            bottom: sideRail.rail ? `${SIDE_RAIL_BOTTOM - 20}px` : `calc(60px + ${tabBottom})`,
             height: 0,
           }}
         >
@@ -884,7 +889,10 @@ export function Inner({
 
         {/* 하단 탭바 — 화면안과 동일한 컴포넌트·위치. Duo 레일이면 옆으로 선다. */}
         {!sideRail.rail && (
-        <nav className="mx-auto mt-auto w-full border-t border-neutral-200 bg-white">
+        <nav
+          className="mx-auto mt-auto w-full border-t border-neutral-200 bg-white"
+          style={{ paddingBottom: tabBottom }}
+        >
           <ul
             className="mx-auto grid w-full max-w-[480px] grid-cols-4 items-center"
             style={{ height: "60px" }}
@@ -915,7 +923,9 @@ export function Inner({
           ]}
         />
       ) : (
-        <AndroidNav platform={platform} chromeVisible={chromeVisible} />
+        !sideRail.duo && (
+          <AndroidNav platform={platform} chromeVisible={chromeVisible} />
+        )
       )}
     </div>
   );

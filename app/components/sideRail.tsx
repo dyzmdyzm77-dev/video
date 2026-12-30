@@ -5,7 +5,7 @@ import { readCompareSize } from "./compareSize";
 import { DEVICES, type RailKind } from "./devicePresets";
 import { useDeviceScope, type DeviceScope } from "./deviceScope";
 import { LANDSCAPE_EVENT } from "./deviceRotate";
-import { SIDE_RAIL_W } from "./layoutRules";
+import { SIDE_RAIL_BOTTOM, SIDE_RAIL_W } from "./layoutRules";
 import { readDeviceWide } from "./useDeviceWidth";
 
 // ============================================================================
@@ -54,11 +54,11 @@ const NONE: SideRailState = {
 };
 
 // ── 실제 Duo 판정(사용자 지정 2026-12-30: "너가 판정해서 띄워주면 되는거 아니야?") ──
-// iOS 가 오른쪽 84 띠를 웹에 내주는지가 경우마다 다르다:
-//   · 홈 화면에 추가한 앱 — 화면이 띠까지 들어오고 env(right) 가 84 다. 띠에 세운다.
-//   · 사파리 펼침 가로 — 폭 951 이 다 들어온다. 띠엔 사파리 버튼이 있을 수 있어
-//     안전 영역 '안쪽'에 84 를 따로 비운다.
-//   · 사파리 접힘 — 띠는 사파리 것이라 웹이 못 그린다(폭 382). 하단 탭 그대로.
+// 탭은 iOS 가 비워 둔 오른쪽 띠 '안'에 선다. 띠 옆에 자리를 또 내지 않는다(사용자
+// 지정 2026-12-30: "원래 그 듀오 여백부분에 없고 따로 옆에 공간을 내서 추가됬어").
+//   · 화면이 띠까지 들어오고 env(right) 가 띠 폭이다 — 홈 화면 앱이든 사파리든 띠에 세운다.
+//   · 폭 951 이 다 들어오는데 비운 띠가 없다 — 그때만 오른쪽 84 를 우리가 비운다.
+//   · 띠가 웹 바깥이다(사파리 접힘, 폭 382) — 웹이 못 그리는 자리라 하단 탭으로 둔다.
 // 화면 크기는 펼쳐도 466 으로 남는다는 보고가 있어, 접힘/펼침은 창 크기로 가른다.
 const near = (v: number, t: number) => Math.abs(v - t) <= 8;
 
@@ -87,14 +87,9 @@ function readRealRail(): SideRailState {
   const w = window.innerWidth;
   const h = window.innerHeight;
   const base = { ...NONE, duo: true, real: true, compact: h < 500 };
-  const standalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
   const inset = readInsetRight();
-  if (standalone && inset >= 60) {
-    return { ...base, rail: true, strip: true, width: inset };
-  }
-  if (w > h && w >= 800) return { ...base, rail: true };
+  if (inset >= 60) return { ...base, rail: true, strip: true, width: inset };
+  if (w > h && near(w, 951)) return { ...base, rail: true };
   return base;
 }
 
@@ -173,11 +168,21 @@ export function sideRailColumn(s: SideRailState): React.CSSProperties {
   };
 }
 
-/** 프레임(.app-safe-frame)에 줄 값 — 실기기에서 레일이 서면 프레임의 안전 영역
- *  여백을 걷고 컬럼이 직접 비운다. 띠에 세울 땐 오른쪽도 걷어야 레일이 안 잘린다. */
+/** 프레임(.app-safe-frame)에 줄 값 — 실제 Duo 는 바닥 안전 영역을 프레임이 아니라
+ *  컬럼 안(탭바·레일 화면 바닥)에서 비운다. 프레임이 비우면 시트의 딤이 거기서 끊겨
+ *  아래에 흰 띠가 남는다(사용자 지정 2026-12-30: "딤은 왜 하단 여백은 안해?").
+ *  띠에 세울 땐 오른쪽도 걷어야 레일이 안 잘린다. */
 export function sideRailFrame(s: SideRailState): React.CSSProperties | undefined {
-  if (!s.real || !s.rail) return undefined;
+  if (!s.real) return undefined;
   return s.strip ? { paddingBottom: 0, paddingRight: 0 } : { paddingBottom: 0 };
+}
+
+/** 하단 탭바로 나오는 Duo(사파리 접힘 · 펼침 세로)에서 탭바 아래에 둘 홈 인디케이터
+ *  자리. 컬럼 안에 있어야 딤이 덮는다. 다른 기기는 0 — 프레임이 알아서 비운다. */
+export function duoTabBottom(s: SideRailState, systemBar: boolean): string {
+  if (!s.duo || s.rail) return "0px";
+  if (s.real) return "env(safe-area-inset-bottom, 0px)";
+  return systemBar ? `${SIDE_RAIL_BOTTOM}px` : "0px";
 }
 
 /** 맨 위 헤더(장소명 · 홍길동) 위 여백. 목업은 가짜 시스템 바를 켜면 16 인데, 실기기는
@@ -405,8 +410,7 @@ export default function SideRail({
       className="absolute inset-y-0 bg-white"
       style={{
         width: `${state.width}px`,
-        // 프레임 직속이라 프레임의 안전 영역 여백을 안 탄다. 띠에 세울 땐(strip)
-        // 끝까지, 사파리 펼침 가로는 안전 영역 안쪽에 선다. 목업에선 0 이다.
+        // 프레임 직속이라 프레임의 안전 영역 여백을 안 탄다. 띠에 세울 땐(strip) 끝까지.
         right: state.strip ? 0 : "env(safe-area-inset-right, 0px)",
       }}
     >
