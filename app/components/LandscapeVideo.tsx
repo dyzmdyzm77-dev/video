@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BASE } from "../basePath";
-import { bestGridForCount } from "./layoutRules";
+import { gridForCount } from "./layoutRules";
 import { useGridAreaRatio } from "./useGridLayout";
 import type React from "react";
 import { CameraBadge, CameraFeed, GridSelectionOverlay } from "./CameraFeed";
@@ -417,13 +417,14 @@ export default function LandscapeVideo({
   // 배치(cols×rows)는 가로 영역 비율로 다시 고른다. 세로에서 쓰던 배치를 그대로
   // 들고 오면 안 된다 — 16채널 기준 세로는 2×8 이 맞지만 가로(≈2.17:1)에서 그
   // 배치는 타일이 0.54:1 로 길쭉해진다. 같은 영역에서 4×4 면 2.17:1 로 16:9 에
-  // 훨씬 가깝다. 판정 기준은 세로와 같은 bestGridForCount 하나를 쓴다.
+  // 훨씬 가깝다. 판정 기준은 세로와 같은 gridForCount 하나를 쓴다.
   // (사용자가 정하는 건 '방향별 채널 수'다 — 그 수를 어떻게 나눌지는 여기 몫.)
   const [gridAreaRef, landscapeRatio] = useGridAreaRatio();
   // 16:9 박스로 줄일 땐(box169) 격자가 그 박스 안에 그려지므로 배치도 16:9 로 고른다 —
   // 화면 비율(≈2.17)로 고른 배치를 16:9 박스에 넣으면 타일이 찌그러진다.
-  const { cols, rows } = bestGridForCount(
+  const { cols, rows } = gridForCount(
     pageSize,
+    "landscape",
     box169 ? 16 / 9 : landscapeRatio,
   );
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

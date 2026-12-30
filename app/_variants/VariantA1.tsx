@@ -73,7 +73,7 @@ import {
   THUMB_MAX_H,
   THUMB_MIN_H,
   autoGridCount,
-  bestGridForCount,
+  gridForCount,
   IMMERSIVE_EDGE,
   IMMERSIVE_EXTRA_INSET,
   LANDSCAPE_BOTTOM_INSET,
@@ -103,8 +103,7 @@ const CAMERAS = [
 ];
 
 // 화면 개수(1~16)에서 cols×rows 를 고르는 건 layoutRules.ts 의
-// bestGridForCount(count, ratio) 다 — 영상 영역 비율에 따라 같은 개수도
-// 모양이 달라질 수 있어 고정 표를 안 쓴다.
+// gridForCount 다 — 시트에서 고를 수 있는 배치는 고정 표, 나머지 개수는 비율로.
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -245,13 +244,13 @@ export default function VariantA1({
   const [variantPickerOpen, setVariantPickerOpen] = useState(false);
   // 다채널 화면 개수 — 사용자가 '화면 구성'에서 직접 고르기 전엔 영상 영역
   // 비율(gridRatio) 기반 기본값을 쓴다(layoutRules.ts 의 autoGridCount). 그
-  // 비율에서 가장 16:9 에 가까운 cols×rows 는 bestGridForCount 가 고른다.
+  // 비율에서 가장 16:9 에 가까운 cols×rows 는 gridForCount 가 고른다.
   // videoAreaRef 는 GridView 의 슬라이드 섹션에 달아 실측한다 — 섹션 크기는
   // cols×rows 선택과 무관해서(그 안을 나누기만 하므로) 순환 의존이 없다.
   const [videoAreaRef, gridRatio] = useGridAreaRatio();
   // 사용자가 직접 고른 '한 화면에 볼 채널 수'. null 이면 '자동'(영상 영역
   // 비율에서 autoGridCount 가 고른다). 그 개수를 몇 열 × 몇 행으로 나눌지는
-  // 사용자가 정하지 않는다 — bestGridForCount 가 그 화면에서 타일이 16:9 에
+  // 사용자가 정하지 않는다 — gridForCount 가 그 화면에서 타일이 16:9 에
   // 가장 가깝도록 고른다.
   //
   // 기기 방향별로 따로 기억한다(사용자 요청 2026-08-11): 눕혀 보면 16채널,
@@ -486,7 +485,7 @@ export default function VariantA1({
   // 값이 있으면 그게 이긴다.
   const autoCount = autoGridCount(gridRatio);
   const effectiveCount = userCounts[orientKey] ?? autoCount;
-  const layoutDims = bestGridForCount(effectiveCount, gridRatio);
+  const layoutDims = gridForCount(effectiveCount, orientKey, gridRatio);
   const pageSize = layoutDims.cols * layoutDims.rows;
   const totalPages = Math.ceil(CAMERAS.length / pageSize);
 
@@ -633,7 +632,6 @@ export default function VariantA1({
           open={sheetOpen}
           selected={userCounts}
           current={effectiveCount}
-          ratio={gridRatio}
           only={orientKey}
           onClose={() => setSheetOpen(false)}
           onPreview={(counts) => {
@@ -802,7 +800,6 @@ export default function VariantA1({
         open={sheetOpen}
         selected={userCounts}
         current={effectiveCount}
-        ratio={gridRatio}
         only={orientKey}
         onClose={() => setSheetOpen(false)}
         onPreview={(counts) => {

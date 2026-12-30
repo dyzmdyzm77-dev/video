@@ -64,7 +64,7 @@ import {
   THUMB_MAX_H,
   THUMB_MIN_H,
   autoGridCount,
-  bestGridForCount,
+  gridForCount,
   IMMERSIVE_EDGE,
   IMMERSIVE_EXTRA_INSET,
   LANDSCAPE_BOTTOM_INSET,
@@ -94,8 +94,7 @@ const CAMERAS = [
 ];
 
 // 화면 개수(1~16)에서 cols×rows 를 고르는 건 layoutRules.ts 의
-// bestGridForCount(count, ratio) 다 — 영상 영역 비율에 따라 같은 개수도
-// 모양이 달라질 수 있어 고정 표를 안 쓴다.
+// gridForCount 다 — 시트에서 고를 수 있는 배치는 고정 표, 나머지 개수는 비율로.
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -239,7 +238,7 @@ export default function VariantA({
   const [variantPickerOpen, setVariantPickerOpen] = useState(false);
   // 다채널 화면 개수 — 사용자가 '화면 구성'에서 직접 고르기 전엔 영상 영역
   // 비율(gridRatio) 기반 기본값을 쓴다(layoutRules.ts 의 autoGridCount). 그
-  // 비율에서 가장 16:9 에 가까운 cols×rows 는 bestGridForCount 가 고른다.
+  // 비율에서 가장 16:9 에 가까운 cols×rows 는 gridForCount 가 고른다.
   // videoAreaRef 는 GridView 의 슬라이드 섹션에 달아 실측한다 — 섹션 크기는
   // cols×rows 선택과 무관해서(그 안을 나누기만 하므로) 순환 의존이 없다.
   const [videoAreaRef, gridRatio] = useGridAreaRatio();
@@ -458,7 +457,7 @@ export default function VariantA({
   // 어떻게 채워 볼지'라는 하나의 취향이라 화면 종류로 갈릴 이유가 없다.
   const fitState = useVideoFit("fill");
 
-  const layoutDims = bestGridForCount(gridCount, gridRatio);
+  const layoutDims = gridForCount(gridCount, orientKey, gridRatio);
   const pageSize = layoutDims.cols * layoutDims.rows;
   const totalPages = Math.ceil(CAMERAS.length / pageSize);
 
@@ -595,7 +594,6 @@ export default function VariantA({
           open={sheetOpen}
           selected={userCounts}
           current={gridCount}
-          ratio={gridRatio}
           only={orientKey}
           onClose={() => setSheetOpen(false)}
           onPreview={(counts) => {
@@ -783,7 +781,6 @@ export default function VariantA({
         open={sheetOpen}
         selected={userCounts}
         current={gridCount}
-        ratio={gridRatio}
         only={orientKey}
         onClose={() => setSheetOpen(false)}
         onPreview={(counts) => {

@@ -2,22 +2,17 @@
 
 import { useEffect, useRef } from "react";
 import { BOTTOM_SHEET, COLOR, PRIMITIVE, RADIUS, SPACE, TYPE } from "./designTokens";
-import {
-  GRID_COUNT_OPTIONS_LANDSCAPE,
-  GRID_COUNT_OPTIONS_PORTRAIT,
-  bestGridForCount,
-} from "./layoutRules";
+import { GRID_LAYOUT_OPTIONS, type GridOrient } from "./layoutRules";
 
 // ============================================================================
 // '화면 구성' 시트 — 배치 그림을 눌러 고른다
 // ============================================================================
-// Figma "MoDU APP" 의 `34222:47633`(사용자 지정 2026-12-30: "화면구성 이렇게
+// Figma "MoDU APP" 의 `34222:47633`(세로) · `34222:42818`(가로)(사용자 지정 2026-12-30: "화면구성 이렇게
 // 바꿔줘. 지금은 드래그하잖아"). 예전엔 채널 수를 슬라이더로 끌었고, 같은 시트가
 // 안마다 복사돼 있었다. 지금은 모든 안이 이 파일 하나를 쓴다.
 //
-// 정하는 값은 여전히 '개수'다. 그 개수를 몇 열 × 몇 행으로 나눌지는 화면 비율로
-// bestGridForCount 가 고르므로, 그림과 이름(1x2 · 2x4)도 같은 함수로 뽑는다 —
-// 그래야 그림과 실제로 깔리는 배치가 어긋나지 않는다.
+// 고를 수 있는 배치는 layoutRules 의 GRID_LAYOUT_OPTIONS 다. 바깥으로 내보내는 값은
+// 예전처럼 '개수'이고, 화면은 gridForCount 로 같은 표를 보고 깐다.
 //
 // 지금 떠 있는 방향 하나만 다룬다(사용자 지정 2026-09-18). 반대 방향 값은 안 건드린다.
 // 누르는 즉시 뒤 화면이 따라오고, '확인'이면 그대로 닫힌다. 취소·닫기 버튼이 없는
@@ -26,16 +21,19 @@ import {
 
 export type OrientCounts = { portrait: number | null; landscape: number | null };
 
-/** 배치 그림의 바깥 크기(세로 화면 기준). 가로 화면이면 눕힌다. */
-const THUMB_SHORT = 52;
-const THUMB_LONG = 72;
+/** 배치 그림 치수. 시안이 방향마다 다르게 그려 놨다. */
+const THUMB = {
+  portrait: { w: 52, h: 72, border: 2, padding: 3.6, gap: 2.7, radius: 5.4 },
+  landscape: { w: 52, h: 40, border: 1.333, padding: 2.667, gap: 2, radius: 4 },
+} as const;
+/** 가로 화면에서 배치 그림 줄의 폭 — 이 안에서 양 끝으로 벌린다. */
+const LANDSCAPE_ROW_W = 344;
 
 export default function LayoutConfigSheet({
   open,
   selected,
   current,
   only,
-  ratio,
   maxCount,
   onClose,
   onPreview,
@@ -46,9 +44,7 @@ export default function LayoutConfigSheet({
   /** 지금 화면에 실제로 깔린 개수. 목록에 없는 값이면 아무것도 안 골라진 상태다. */
   current: number;
   /** 지금 떠 있는 화면의 방향. */
-  only: "portrait" | "landscape";
-  /** 영상 영역 비율(useGridAreaRatio). 그림의 열×행을 실제 배치와 맞춘다. */
-  ratio: number;
+  only: GridOrient;
   /** 고를 수 있는 최대 채널 수(카메라 대수). 넘는 배치는 뒤가 빈 타일이라 뺀다. */
   maxCount?: number;
   onClose: () => void;
@@ -56,10 +52,11 @@ export default function LayoutConfigSheet({
   onPreview: (counts: OrientCounts) => void;
 }) {
   const landscape = only === "landscape";
-  const base = landscape
-    ? GRID_COUNT_OPTIONS_LANDSCAPE
-    : GRID_COUNT_OPTIONS_PORTRAIT;
-  const fitted = maxCount ? base.filter((n) => n <= maxCount) : base;
+  const thumb = THUMB[only];
+  const base = GRID_LAYOUT_OPTIONS[only];
+  const fitted = maxCount
+    ? base.filter((o) => o.cols * o.rows <= maxCount)
+    : base;
   const options = fitted.length ? fitted : base.slice(0, 1);
 
   // 시트를 열었을 때의 값 — 딤을 눌러 닫으면 이 값으로 되돌린다.
@@ -122,17 +119,18 @@ export default function LayoutConfigSheet({
         <div
           role="radiogroup"
           aria-label="화면 구성"
-          className="flex flex-none flex-wrap items-center justify-center"
+          className={`mx-auto flex w-full flex-none items-center ${
+            landscape ? "justify-between" : "justify-center"
+          }`}
           style={{
             marginTop: `${BOTTOM_SHEET.contentGap}px`,
-            // 가로 화면은 고를 게 다섯이고 그림도 누워 있어 40 이면 두 줄로 넘친다.
-            columnGap: `${landscape ? SPACE.s16 : SPACE.s40}px`,
-            rowGap: `${SPACE.s16}px`,
+            maxWidth: landscape ? `${LANDSCAPE_ROW_W}px` : undefined,
+            columnGap: landscape ? undefined : `${SPACE.s40}px`,
           }}
         >
-          {options.map((count) => {
+          {options.map(({ cols, rows }) => {
+            const count = cols * rows;
             const on = count === current;
-            const { cols, rows } = bestGridForCount(count, ratio);
             return (
               <button
                 key={count}
@@ -148,12 +146,14 @@ export default function LayoutConfigSheet({
                   aria-hidden
                   className="grid"
                   style={{
-                    width: `${landscape ? THUMB_LONG : THUMB_SHORT}px`,
-                    height: `${landscape ? THUMB_SHORT : THUMB_LONG}px`,
-                    padding: "3.5px",
-                    gap: "2.6px",
-                    border: `2px solid ${on ? PRIMITIVE.blue400 : PRIMITIVE.gray200}`,
-                    borderRadius: "5.4px",
+                    width: `${thumb.w}px`,
+                    height: `${thumb.h}px`,
+                    padding: `${thumb.padding}px`,
+                    gap: `${thumb.gap}px`,
+                    border: `${thumb.border}px solid ${
+                      on ? PRIMITIVE.blue400 : PRIMITIVE.gray200
+                    }`,
+                    borderRadius: `${thumb.radius}px`,
                     gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
                     gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
                   }}

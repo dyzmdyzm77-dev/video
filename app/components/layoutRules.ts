@@ -354,12 +354,39 @@ export function bestGridForCount(
   return { cols: best.cols, rows: best.rows };
 }
 
-/** '화면 구성' 시트(LayoutConfigSheet)가 방향마다 고를 수 있는 개수 — 모든 안 공통.
- *  세로 2 · 3 · 8 은 Figma 시안의 1x2 · 1x3 · 2x4 다(사용자 지정 2026-12-30). 2x2(4)는
- *  시안에 없어 뺐다. 가로는 시안이 없어 예전 목록 그대로다(사용자 지정 2026-09-21).
- *  5 · 7 · 11 같은 소수는 1×N 밖에 안 돼 타일이 심하게 늘어나므로 넣지 말 것. */
-export const GRID_COUNT_OPTIONS_PORTRAIT = [2, 3, 8];
-export const GRID_COUNT_OPTIONS_LANDSCAPE = [2, 4, 9, 12, 16];
+/** '화면 구성' 시트(LayoutConfigSheet)가 방향마다 고를 수 있는 배치 — 모든 안 공통.
+ *  Figma 시안 그대로다(사용자 지정 2026-12-30, 세로 34222:47633 · 가로 34222:42818).
+ *  시트에 '4x4' 로 적힌 걸 골랐으면 화면도 4x4 여야 하므로 열×행까지 못 박는다 —
+ *  비율로 고르게 두면 낮고 넓은 화면에서 같은 16 이 8x2 로 깔린다. */
+export type GridOrient = "portrait" | "landscape";
+export const GRID_LAYOUT_OPTIONS: Record<
+  GridOrient,
+  readonly { cols: number; rows: number }[]
+> = {
+  portrait: [
+    { cols: 1, rows: 2 },
+    { cols: 1, rows: 3 },
+    { cols: 2, rows: 4 },
+  ],
+  landscape: [
+    { cols: 2, rows: 2 },
+    { cols: 3, rows: 3 },
+    { cols: 4, rows: 4 },
+  ],
+};
+
+/** 다채널 화면의 열×행. 시트에 있는 개수면 그 배치 그대로, 없는 개수(자동 12,
+ *  카메라가 모자라 줄어든 수)면 비율에 맞춰 고른다. */
+export function gridForCount(
+  count: number,
+  orient: GridOrient,
+  ratio: number,
+): { cols: number; rows: number } {
+  return (
+    GRID_LAYOUT_OPTIONS[orient].find((o) => o.cols * o.rows === count) ??
+    bestGridForCount(count, ratio)
+  );
+}
 
 /** 가로(확대) 딤 위 UI 가 화면 좌우 끝에서 떨어지는 거리 — 네 안 공통.
  *

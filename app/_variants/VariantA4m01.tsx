@@ -84,7 +84,7 @@ import {
   THUMB_MAX_H,
   THUMB_MIN_H,
   autoGridCount,
-  bestGridForCount,
+  gridForCount,
   DIM_CLOCK_DATE_BP,
   IMMERSIVE_EXTRA_INSET,
   LANDSCAPE_MENU_ROTATE_H,
@@ -155,8 +155,7 @@ function useCameras() {
 }
 
 // 화면 개수(1~16)에서 cols×rows 를 고르는 건 layoutRules.ts 의
-// bestGridForCount(count, ratio) 다 — 영상 영역 비율에 따라 같은 개수도
-// 모양이 달라질 수 있어 고정 표를 안 쓴다.
+// gridForCount 다 — 시트에서 고를 수 있는 배치는 고정 표, 나머지 개수는 비율로.
 
 const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -368,7 +367,7 @@ export default function VariantA4({
   const [variantPickerOpen, setVariantPickerOpen] = useState(false);
   // 다채널 화면 개수 — 사용자가 '화면 구성'에서 직접 고르기 전엔 영상 영역
   // 비율(gridRatio) 기반 기본값을 쓴다(layoutRules.ts 의 autoGridCount). 그
-  // 비율에서 가장 16:9 에 가까운 cols×rows 는 bestGridForCount 가 고른다.
+  // 비율에서 가장 16:9 에 가까운 cols×rows 는 gridForCount 가 고른다.
   // videoAreaRef 는 GridView 의 슬라이드 섹션에 달아 실측한다 — 섹션 크기는
   // cols×rows 선택과 무관해서(그 안을 나누기만 하므로) 순환 의존이 없다.
   const [videoAreaRef, gridRatio] = useGridAreaRatio();
@@ -706,7 +705,7 @@ export default function VariantA4({
   // 늘리기와 가장 가깝다(늘리지 않고 잘라서 채운다).
   const fitState = useVideoFit("cover", A4M01_FIT_ORDER);
 
-  const layoutDims = bestGridForCount(gridCount, gridRatio);
+  const layoutDims = gridForCount(gridCount, orientKey, gridRatio);
   const pageSize = layoutDims.cols * layoutDims.rows;
   const totalPages = Math.ceil(cameras.length / pageSize);
 
@@ -1243,7 +1242,6 @@ export default function VariantA4({
           selected={userCounts}
           only={orientKey}
           current={gridCount}
-          ratio={gridRatio}
           maxCount={cameras.length}
           onClose={() => setSheetOpen(false)}
           onPreview={(counts) => {
@@ -1462,7 +1460,6 @@ export default function VariantA4({
         selected={userCounts}
         only={orientKey}
         current={gridCount}
-        ratio={gridRatio}
         maxCount={cameras.length}
         onClose={() => setSheetOpen(false)}
         onPreview={(counts) => {
