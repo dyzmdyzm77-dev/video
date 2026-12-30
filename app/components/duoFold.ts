@@ -47,24 +47,23 @@ const METAL: [number, number][] = [
 ];
 const METAL_DARK = [22, 20, 10];
 const METAL_LIGHT = [255, 253, 248];
-function metal(deg: number, gain = 1): string {
+function metalAt(deg: number): number {
   const a = Math.min(90, Math.abs(deg));
   let i = 1;
   while (i < METAL.length - 1 && METAL[i][0] < a) i++;
   const [a0, v0] = METAL[i - 1];
   const [a1, v1] = METAL[i];
-  const v = lerp(v0, v1, (a - a0) / (a1 - a0)) * gain;
-  return `rgb(${METAL_DARK.map((c, k) => Math.round(lerp(c, METAL_LIGHT[k], v))).join(",")})`;
+  return lerp(v0, v1, (a - a0) / (a1 - a0));
 }
-/** 앞에서 본 테(화면 둘레의 얇은 고리) — 위에서 빛을 받아 위가 밝고 아래가 어둡다.
- *  [자리(0 = 위, 1 = 아래), 색]. globals.css 의 Duo 목업 색과 같아야 처음·끝이 안 튄다. */
-const RING: [number, number[]][] = [
-  [0, [250, 248, 243]], [0.15, [210, 207, 200]], [0.85, [196, 193, 186]], [1, [142, 139, 132]],
-];
+const metalRgb = (v: number) =>
+  `rgb(${METAL_DARK.map((c, k) => Math.round(lerp(c, METAL_LIGHT[k], clamp01(v)))).join(",")})`;
 /** 옆면이 얼마나 볼록한가 — 평평한 가운데에서도 법선이 ±이만큼(도) 돈다. */
 const WALL_BULGE = 22;
-/** 옆면 모서리(앞·뒤 면과 만나는 곳)의 둥근 반지름 — 두께의 배수. */
-const WALL_ROUND = 0.32;
+/** 옆면이 앞·뒤 면과 만나는 둥근 모서리의 깊이 — 두께의 배수. 면 쪽으로 파고드는
+ *  폭은 테 두께(4px)라, 앞에서 보면 이 둥근 모서리가 곧 화면 둘레의 금속 테다. */
+const WALL_ROUND = 0.3;
+/** 안테나 띠(무광) 색. */
+const ANTENNA = "rgb(176,172,161)";
 /** 반쪽 하나의 두께(mm). 애플이 공개한 3D 모델에서 바깥 화면 면과 힌지 축 사이가
  *  5.5mm 다. */
 const THICK_MM = 5.5;
@@ -205,9 +204,10 @@ const div = (parent: HTMLElement, css: string) => {
 };
 
 /** 반쪽 판의 둥근 네모(u = 힌지에서 바깥으로, v = 위아래) 둘레 점. */
-function panel(u0: number, u1: number, hh: number, rFree: number, rHinge: number): Pt[] {
+function panel(
+  u0: number, u1: number, hh: number, rFree: number, rHinge: number, N = 12,
+): Pt[] {
   const pts: Pt[] = [];
-  const N = 12;
   const corner = (cu: number, cv: number, r: number, from: number) => {
     for (let i = 0; i <= N; i++) {
       const a = from + (i / N) * (Math.PI / 2);
@@ -219,6 +219,24 @@ function panel(u0: number, u1: number, hh: number, rFree: number, rHinge: number
   corner(u0 + rHinge, hh - rHinge, rHinge, Math.PI / 2);
   corner(u0 + rHinge, -hh + rHinge, rHinge, Math.PI);
   return pts;
+}
+
+/** 둘레 점마다의 바깥 법선(면 안에서). 볼록한 둘레라 이웃 두 점의 방향에 수직이다. */
+function normals(pts: Pt[]): Pt[] {
+  const n = pts.length;
+  return pts.map((_, i) => {
+    let a = pts[(i + n - 1) % n];
+    let b = pts[(i + 1) % n];
+    // 모서리 끝과 다음 모서리 시작이 겹치는 자리 — 한 칸 더 벌려 본다.
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-6) {
+      a = pts[(i + n - 2) % n];
+      b = pts[(i + 2) % n];
+    }
+    const du = b[0] - a[0];
+    const dv = b[1] - a[1];
+    const l = Math.hypot(du, dv) || 1;
+    return [dv / l, -du / l];
+  });
 }
 
 /** 흐림 반경 r 이 되려면 흐림 세기(0~1)가 얼마여야 하나 — 애플 셰이더의 역산.
@@ -353,16 +371,25 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
   const shadow = div(stage, "inset:0;filter:drop-shadow(0 20px 30px rgba(0,0,0,.25))");
   const shadowRear = div(shadow, "inset:0;background:#888");
   const shadowCover = div(shadow, "inset:0;background:#888");
-  const rearBody = div(stage, "inset:0");
+  // 금속 몸체 — 둥근 모서리까지 면을 잘게 쪼개 캔버스에 칠한다(아래 solid).
+  const canvas = () => {
+    const c = document.createElement("canvas");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = Math.round(window.innerWidth * dpr);
+    c.height = Math.round(window.innerHeight * dpr);
+    c.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%";
+    stage.appendChild(c);
+    const g = c.getContext("2d");
+    g?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return g;
+  };
+  const rearMetal = canvas();
   const rearFace = div(stage, "inset:0;background:#000");
   const rearSlot = div(stage, "inset:0");
   // 덮개가 고정된 반쪽 위에 드리우는 그림자.
   const rearShade = div(stage, "inset:0");
   // 덮개의 윤곽(두께 포함) — 면을 그 위에 덮으면 남는 띠가 옆면이다.
-  const coverSide = div(stage, "inset:0");
-  // 바깥 끝의 옆면 — 반사 무늬는 여기에만 깔린다.
-  const coverWall = div(coverSide, "inset:0");
-  const coverBody = div(stage, "inset:0");
+  const coverMetal = canvas();
   const coverFace = div(stage, "inset:0;background:#000");
   const coverSlot = div(stage, "inset:0");
   // 화면이 접히는 자리의 골.
@@ -441,79 +468,127 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
     const side = poly(hull([...project(body, angle), ...project(body, angle, thick)]));
     shadowRear.style.clipPath = rearClip;
     shadowCover.style.clipPath = side;
-    rearBody.style.clipPath = rearClip;
     rearFace.style.clipPath = poly(project(face, 0));
 
-    // 테(고리) — 위에서 받는 빛. 면이 비스듬해지면 주변 어둠을 비춰 어두워진다.
-    const top = cy - H / 2;
-    const ring = (gain: number) =>
-      `linear-gradient(to bottom,${RING.map(
-        ([t, c]) =>
-          `rgb(${c.map((x, k) => Math.round(lerp(METAL_DARK[k], x, gain))).join(",")}) ${(top + t * H).toFixed(1)}px`,
-      ).join(",")})`;
-    rearBody.style.background = ring(1);
-    const tilt = deg < 90 ? deg : 180 - deg;
-    coverBody.style.background = ring(lerp(1, 0.3, smooth(35, 65, tilt)));
-
-    // 옆면 — 바깥 끝의 두께. 단면은 가운데가 살짝 볼록하고 앞·뒤 면과 둥글게 만난다.
-    // 단면을 따라가며 법선을 구해 반사를 칠하므로 덮개가 도는 대로 무늬가 흐른다.
-    const rc = thick * WALL_ROUND;
-    const stops: [number, string][] = [];
-    const put = (u: number, n: number, bend: number) => {
-      const phi = deg - 90 + bend; // 시선에서 벗어난 각(0 = 정면).
-      if (Math.abs(phi) >= 90) return;
-      stops.push([project([[u, 0]], angle, n)[0][0], metal(phi)]);
+    /**
+     * 금속 몸체 한 덩어리 — 둘레(둥근 모서리 포함)를 따라, 그리고 두께 방향의 둥근
+     * 단면을 따라 면을 잘게 쪼개 하나씩 칠한다. 면마다 법선을 구해 반사를 정하므로
+     * 옆면의 무늬가 모서리를 따라 휘어 돌고, 덮개가 도는 대로 흘러간다
+     * (사용자 지적 2026-12-31: "곡선 부분은 처리 못 한 거 같은데" — 곧은 띠에 가로
+     * 그라데이션만 깔아 모서리를 도는 면이 없었다).
+     * @param a 판이 돈 각. @param n0 안쪽 면의 깊이(고정된 반쪽은 -thick).
+     */
+    const solid = (g: CanvasRenderingContext2D | null, a: number, n0: number) => {
+      if (!g) return;
+      g.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      // 모서리를 더 잘게 — 조각이 눈에 띄지 않게.
+      const ring = panel(0, half, H / 2, rO, rH, 20);
+      const nor = normals(ring);
+      const rd = thick * WALL_ROUND;
+      // 단면 — [면 안쪽으로 파고든 폭, 깊이, 법선이 면 쪽으로 선 각(도)].
+      const prof: [number, number, number][] = [];
+      const K = 9;
+      for (let i = 0; i <= K; i++) {
+        const t = (Math.PI / 2) * (1 - i / K);
+        const bend = Math.atan2(Math.sin(t) / rd, Math.cos(t) / rim);
+        prof.push([
+          rim * (1 - Math.cos(t)),
+          thick - rd + rd * Math.sin(t),
+          lerp(WALL_BULGE, 90, bend / (Math.PI / 2)),
+        ]);
+      }
+      for (let i = 1; i < 6; i++)
+        prof.push([0, lerp(thick - rd, rd, i / 6), lerp(WALL_BULGE, -WALL_BULGE, i / 6)]);
+      for (let i = 0; i <= K; i++) {
+        const t = (Math.PI / 2) * (i / K);
+        const bend = Math.atan2(Math.sin(t) / rd, Math.cos(t) / rim);
+        prof.push([
+          rim * (1 - Math.cos(t)),
+          rd - rd * Math.sin(t),
+          -lerp(WALL_BULGE, 90, bend / (Math.PI / 2)),
+        ]);
+      }
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      // 점마다 화면 좌표·시점 공간 좌표·법선.
+      const grid = ring.map(([u, v], i) =>
+        prof.map(([d, n, bend]) => {
+          const pu = u - nor[i][0] * d;
+          const pv = v - nor[i][1] * d;
+          const pn = n + n0;
+          const X = pu * ca - pn * sa;
+          const Z = pu * sa + pn * ca + lift;
+          const k = eye / (eye - Z);
+          const cb = Math.cos((bend * Math.PI) / 180);
+          const sb = Math.sin((bend * Math.PI) / 180);
+          return {
+            x: hx + X * k, y: cy + pv * k, X, Y: pv, Z,
+            nx: cb * nor[i][0] * ca - sb * sa,
+            ny: cb * nor[i][1],
+            nz: cb * nor[i][0] * sa + sb * ca,
+          };
+        }),
+      );
+      // 안테나 띠 — 위·아래 변 쪽에 가까운 곧은 구간 위의 좁은 띠.
+      const band = Math.max(1.2, 0.012 * H);
+      const vBand = H / 2 - 1.25 * rO;
+      g.lineWidth = 0.6;
+      g.lineJoin = "round";
+      const quad = (p: { x: number; y: number }[], fill: string) => {
+        g.beginPath();
+        g.moveTo(p[0].x, p[0].y);
+        for (let k = 1; k < p.length; k++) g.lineTo(p[k].x, p[k].y);
+        g.closePath();
+        g.fillStyle = fill;
+        g.strokeStyle = fill;
+        g.fill();
+        g.stroke(); // 조각 사이 틈을 메운다.
+      };
+      for (let i = 0; i < ring.length; i++) {
+        const j = (i + 1) % ring.length;
+        for (let k = 0; k + 1 < prof.length; k++) {
+          const q = [grid[i][k], grid[j][k], grid[j][k + 1], grid[i][k + 1]];
+          let nx = 0, ny = 0, nz = 0, X = 0, Y = 0, Z = 0;
+          for (const c of q) {
+            nx += c.nx; ny += c.ny; nz += c.nz; X += c.X; Y += c.Y; Z += c.Z;
+          }
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          nx /= nl; ny /= nl; nz /= nl;
+          // 눈 쪽을 향한 면만 — 원근까지 넣어 따진다.
+          const ex = -X / 4, ey = -Y / 4, ez = eye - Z / 4;
+          const el = Math.hypot(ex, ey, ez);
+          const facing = (nx * ex + ny * ey + nz * ez) / el;
+          if (facing <= 0) continue;
+          let v = metalAt((Math.acos(Math.min(1, facing)) * 180) / Math.PI);
+          // 빛은 위에서 온다 — 위를 본 면은 조명을, 아래를 본 면은 바닥의 어둠을 비춘다.
+          v = lerp(v, 0.97, 0.9 * smooth(0.35, 0.8, -ny));
+          v *= lerp(1, 0.4, smooth(0.3, 0.85, ny));
+          quad(q, metalRgb(v));
+        }
+        // 곧은 세로 변(바깥 끝) 위의 안테나 띠.
+        const [u0, v0] = ring[i];
+        const [u1, v1] = ring[j];
+        if (Math.abs(u0 - u1) < 1e-6 && Math.abs(nor[i][0]) > 0.99 && Math.abs(v1 - v0) > 4 * band) {
+          for (const at of [-vBand, vBand - band]) {
+            const t0 = (at - v0) / (v1 - v0);
+            const t1 = (at + band - v0) / (v1 - v0);
+            if (Math.min(t0, t1) < 0 || Math.max(t0, t1) > 1) continue;
+            for (let k = 0; k + 1 < prof.length; k++) {
+              const A = grid[i][k], B = grid[j][k], C = grid[j][k + 1], D = grid[i][k + 1];
+              const nzAvg = A.nz + C.nz;
+              const exz = eye - (A.Z + C.Z) / 2;
+              if (-(A.nx + C.nx) * (A.X + C.X) / 2 + nzAvg * exz <= 0) continue;
+              const mix = (p: typeof A, r: typeof A, t: number) => ({
+                x: lerp(p.x, r.x, t), y: lerp(p.y, r.y, t),
+              });
+              quad([mix(A, B, t0), mix(A, B, t1), mix(D, C, t1), mix(D, C, t0)], ANTENNA);
+            }
+          }
+        }
+      }
     };
-    for (let i = 0; i <= 6; i++) {
-      const g = (Math.PI / 2) * (1 - i / 6);
-      put(half - rc + rc * Math.cos(g), thick - rc + rc * Math.sin(g),
-        lerp(90, WALL_BULGE, i / 6));
-    }
-    for (let i = 1; i < 8; i++)
-      put(half, lerp(thick - rc, rc, i / 8), lerp(WALL_BULGE, -WALL_BULGE, i / 8));
-    for (let i = 0; i <= 6; i++) {
-      const g = (-Math.PI / 2) * (i / 6);
-      put(half - rc + rc * Math.cos(g), rc + rc * Math.sin(g),
-        lerp(-WALL_BULGE, -90, i / 6));
-    }
-    stops.sort((p, q) => p[0] - q[0]);
-    // 위·아래 끝은 모서리를 돌아 나가는 면이라 어둠이 비치고, 그 안쪽에 안테나 띠가 있다.
-    const edge = project([[half, -H / 2], [half, H / 2]], angle, front);
-    const y0 = edge[0][1];
-    const y1 = edge[1][1];
-    const rr = (rO * (y1 - y0)) / H;
-    const band = Math.max(1, 0.012 * (y1 - y0));
-    const dark = (o: number) => `rgba(17,15,2,${o})`;
-    const antenna = "rgba(176,172,161,.9)";
-    const ends = [
-      `${dark(0.92)} ${y0.toFixed(1)}px`,
-      `${dark(0.85)} ${(y0 + 0.3 * rr).toFixed(1)}px`,
-      `${dark(0)} ${(y0 + rr).toFixed(1)}px`,
-      `${dark(0)} ${(y0 + 1.3 * rr).toFixed(1)}px`,
-      `${antenna} ${(y0 + 1.3 * rr).toFixed(1)}px`,
-      `${antenna} ${(y0 + 1.3 * rr + band).toFixed(1)}px`,
-      `${dark(0)} ${(y0 + 1.3 * rr + band).toFixed(1)}px`,
-      `${dark(0)} ${(y1 - 1.3 * rr - band).toFixed(1)}px`,
-      `${antenna} ${(y1 - 1.3 * rr - band).toFixed(1)}px`,
-      `${antenna} ${(y1 - 1.3 * rr).toFixed(1)}px`,
-      `${dark(0)} ${(y1 - 1.3 * rr).toFixed(1)}px`,
-      `${dark(0)} ${(y1 - rr).toFixed(1)}px`,
-      `${dark(0.85)} ${(y1 - 0.3 * rr).toFixed(1)}px`,
-      `${dark(0.92)} ${y1.toFixed(1)}px`,
-    ].join(",");
-    const lo = stops.length ? stops[0][0] : 0;
-    const hi = stops.length ? stops[stops.length - 1][0] : 0;
-    coverSide.style.clipPath = side;
-    // 원근 때문에 보이는 위·아랫면 — 윗면은 빛을 받고 아랫면은 그늘이다.
-    coverSide.style.background = `linear-gradient(to bottom,${metal(24)} ${top.toFixed(1)}px,${metal(70)} ${(top + H).toFixed(1)}px)`;
-    coverWall.style.clipPath = poly([[lo, 0], [hi, 0], [hi, 1e5], [lo, 1e5]]);
-    coverWall.style.background =
-      stops.length > 1
-        ? `linear-gradient(to bottom,${ends}),linear-gradient(to right,${stops
-            .map(([x, c]) => `${c} ${x.toFixed(1)}px`)
-            .join(",")})`
-        : "none";
-    coverBody.style.clipPath = poly(project(body, angle, front));
+    solid(rearMetal, 0, -thick);
+    solid(coverMetal, angle, 0);
     coverFace.style.clipPath = poly(project(face, angle, front));
 
     const edgeIn = project([[half, 0]], angle)[0][0];
