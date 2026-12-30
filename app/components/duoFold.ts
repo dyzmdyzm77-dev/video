@@ -32,6 +32,9 @@ const BLUR_BASE = 0.5;
 const MIN_LIGHT = 0.1;
 /** 시점 거리 — 반쪽 폭의 배수. 작을수록 원근이 세다. */
 const EYE = 6;
+/** 반쪽 하나의 두께(mm). 애플이 공개한 3D 모델에서 바깥 화면 면과 힌지 축 사이가
+ *  5.5mm 다. */
+const THICK_MM = 5.5;
 
 type Pose = {
   /** 앱 화면 크기(앱 px)와 배율. */
@@ -44,6 +47,8 @@ type Pose = {
   rHinge: number;
   rScreen: number;
   rScreenHinge: number;
+  /** 반쪽 하나의 두께(화면에 그려진 px). */
+  thick: number;
   /** 몸체 자리(페이지 px). */
   left: number;
   bottom: number;
@@ -82,6 +87,7 @@ function readPose(frame: HTMLElement): Pose {
     rHinge: v("--device-radius-hinge") * k,
     rScreen: v("--screen-radius") * k,
     rScreenHinge: v("--screen-radius-hinge") * k,
+    thick: (THICK_MM / (v("--device-mm-per-dp") || 0.165)) * k,
     left: r.left - m,
     bottom: r.bottom + m,
     bw: r.width + m * 2,
@@ -194,6 +200,24 @@ const blurLight = (x: number) => {
   return l * l;
 };
 
+/** 볼록 껍질 — 볼록한 덩어리(두께 있는 반쪽)가 화면에 찍히는 윤곽이다. */
+function hull(pts: Pt[]): Pt[] {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const turn = (o: Pt, a: Pt, b: Pt) =>
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const chain = (list: Pt[]) => {
+    const out: Pt[] = [];
+    for (const q of list) {
+      while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], q) <= 0)
+        out.pop();
+      out.push(q);
+    }
+    out.pop();
+    return out;
+  };
+  return [...chain(p), ...chain(p.reverse())];
+}
+
 /** 복제 화면 한 장(또렷한 장 + 흐린 겹 + 어둠)을 담는 창. */
 class Pane {
   readonly win: HTMLElement;
@@ -292,13 +316,22 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
     "position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden";
   document.body.appendChild(stage);
 
-  const shadow = div(stage, "box-shadow:0 20px 60px rgba(0,0,0,.25)");
+  // 바닥 그림자 — 몸체 윤곽을 그대로 따라간다(목업의 box-shadow 0 20px 60px 와 같은 세기).
+  const shadow = div(stage, "inset:0;filter:drop-shadow(0 20px 30px rgba(0,0,0,.25))");
+  const shadowRear = div(shadow, "inset:0;background:#2a2a2a");
+  const shadowCover = div(shadow, "inset:0;background:#2a2a2a");
   const rearBody = div(stage, "inset:0;background:#2a2a2a");
   const rearFace = div(stage, "inset:0;background:#000");
   const rearSlot = div(stage, "inset:0");
-  const coverBody = div(stage, "inset:0;background:#2a2a2a");
+  // 덮개가 고정된 반쪽 위에 드리우는 그림자.
+  const rearShade = div(stage, "inset:0");
+  // 덮개의 윤곽(두께 포함) — 면을 그 위에 덮으면 남는 띠가 옆면이다.
+  const coverSide = div(stage, "inset:0");
+  const coverBody = div(stage, "inset:0");
   const coverFace = div(stage, "inset:0;background:#000");
   const coverSlot = div(stage, "inset:0");
+  // 화면이 접히는 자리의 골.
+  const crease = div(stage, "inset:0");
 
   let raf = 0;
   let done = false;
@@ -343,11 +376,16 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
     const rS = lerp(A.rScreen, B.rScreen, e);
     const straight = 1 - clamp01(e * 2); // 힌지 쪽 라운드는 벌어지면 사라진다.
     const rH = A.rHinge * straight;
+    const thick = lerp(A.thick, B.thick, e);
     const eye = half * EYE;
-    const project = (pts: Pt[], a: number) =>
+    // 보이는 면이 늘 같은 깊이에 있게 통째로 민다 — 접힘(바깥 면이 두께만큼 위)과
+    // 펼침(안쪽 면)이 둘 다 진짜 목업과 같은 크기로 찍힌다.
+    const lift = (-thick * (1 + Math.cos(angle))) / 2;
+    /** @param n 안쪽 면에서 바깥 면 쪽으로 잰 깊이(0 = 안쪽 면, thick = 바깥 면). */
+    const project = (pts: Pt[], a: number, n = 0) =>
       pts.map(([u, v]): Pt => {
-        const s = eye / (eye - u * Math.sin(a));
-        return [hx + u * Math.cos(a) * s, cy + v * s];
+        const s = eye / (eye - (u * Math.sin(a) + n * Math.cos(a) + lift));
+        return [hx + (u * Math.cos(a) - n * Math.sin(a)) * s, cy + v * s];
       });
     const poly = (pts: Pt[]) =>
       `polygon(${pts.map(([x, y]) => `${x.toFixed(2)}px ${y.toFixed(2)}px`).join(",")})`;
@@ -360,21 +398,53 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
       Math.max(0, rH - rim),
     );
     const innerScreen = panel(-0.5, half - m, H / 2 - m, rS, 0);
+    const deg = (angle * 180) / Math.PI;
+    // 지금 보이는 덮개의 면 — 90° 전에는 바깥 면, 지나면 안쪽 면.
+    const front = deg < 90 ? thick : 0;
 
-    const free = project([[half, 0]], angle)[0][0];
-    const left = Math.min(hx, free);
-    shadow.style.left = `${left}px`;
-    shadow.style.top = `${cy - H / 2}px`;
-    shadow.style.width = `${hx + half - left}px`;
-    shadow.style.height = `${H}px`;
-    shadow.style.borderRadius = `${rO}px`;
-
-    rearBody.style.clipPath = poly(project(body, 0));
+    const rearClip = poly(project(body, 0));
+    const side = poly(hull([...project(body, angle), ...project(body, angle, thick)]));
+    shadowRear.style.clipPath = rearClip;
+    shadowCover.style.clipPath = side;
+    rearBody.style.clipPath = rearClip;
     rearFace.style.clipPath = poly(project(face, 0));
-    const kB = (B.k * H) / B.bh;
+
+    // 옆면 — 바깥 끝의 두께. 둥근 금속 테처럼 가운데가 밝다.
+    const edgeIn = project([[half, 0]], angle)[0][0];
+    const edgeOut = project([[half, 0]], angle, thick)[0][0];
+    const lo = Math.min(edgeIn, edgeOut);
+    const hi = Math.max(edgeIn, edgeOut, lo + 0.5);
+    coverSide.style.clipPath = side;
+    coverSide.style.background = `linear-gradient(to right,#141414 ${lo.toFixed(1)}px,#77777a ${lerp(lo, hi, 0.4).toFixed(1)}px,#3a3a3c ${lerp(lo, hi, 0.7).toFixed(1)}px,#161616 ${hi.toFixed(1)}px)`;
+    // 테두리는 기울수록 빛을 받아 조금 밝아진다.
+    const tone = Math.round(42 + 18 * Math.sin(angle));
+    coverBody.style.background = `rgb(${tone},${tone},${tone + 1})`;
+    coverBody.style.clipPath = poly(project(body, angle, front));
+    coverFace.style.clipPath = poly(project(face, angle, front));
+
+    // 덮개 그림자 — 덮개 끝에서 고정된 반쪽 위로 떨어진다. 설수록 옅어진다.
+    rearShade.style.clipPath = poly(project(face, 0));
+    const cast = Math.max(0, Math.cos(angle)) * smooth(0, 12, deg);
+    rearShade.style.background = cast
+      ? `linear-gradient(to right,rgba(0,0,0,${(0.6 * cast).toFixed(3)}) ${edgeIn.toFixed(1)}px,rgba(0,0,0,0) ${(edgeIn + 0.5 * half).toFixed(1)}px)`
+      : "none";
+
+    // 접히는 골 — 덮개 쪽은 어둡고 고정된 쪽은 빛이 살짝 걸린다. 펴지면 사라진다.
+    const depth = eye / (eye - lift);
+    const fold = deg >= 90 ? Math.sin(angle) : 0;
+    const cw = 0.09 * half;
+    const ch = (H / 2 - m) * depth;
+    crease.style.clipPath = poly([
+      [hx - cw, cy - ch], [hx + cw, cy - ch], [hx + cw, cy + ch], [hx - cw, cy + ch],
+    ]);
+    crease.style.background = fold
+      ? `linear-gradient(to right,rgba(0,0,0,0) ${(hx - cw).toFixed(1)}px,rgba(0,0,0,${(0.55 * fold).toFixed(3)}) ${(hx - 1).toFixed(1)}px,rgba(255,255,255,${(0.14 * fold).toFixed(3)}) ${(hx + 1).toFixed(1)}px,rgba(255,255,255,0) ${(hx + cw * 0.7).toFixed(1)}px)`
+      : "none";
+
+    // 안쪽 그림은 고정된 반쪽의 면(깊이 lift)에 평평하게 놓인다.
+    const kB = ((B.k * H) / B.bh) * depth;
     const inX = hx - (B.w * kB) / 2;
     const inY = cy - (B.h * kB) / 2;
-    const deg = (angle * 180) / Math.PI;
     const inW = B.w * kB;
     // 안쪽 화면의 흐림 — 오른쪽 끝에서 45% 지난 데서 시작해 왼쪽 끝으로 갈수록 세진다.
     const wIn = Math.max(1 - e, 1e-4);
@@ -382,7 +452,7 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
     const innerBlur = (fromRight: number) =>
       clamp01(((fromRight / B.w - 0.45) / 0.55) * 2.5 * wIn);
     // 도는 반쪽 위의 점 t(0 = 힌지, 1 = 바깥 끝)가 화면에 찍히는 x.
-    const along = (t: number) => project([[t * half, 0]], angle)[0][0];
+    const along = (t: number) => project([[t * half, 0]], angle, front)[0][0];
     const T = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
     if (deg > 1)
       innerRight?.draw(
@@ -392,18 +462,17 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
       );
     else innerRight?.hide();
 
-    coverBody.style.clipPath = poly(project(body, angle));
-    coverFace.style.clipPath = poly(project(face, angle));
     if (deg < 90) {
       // 바깥 화면 — 반쯤 열렸을 때 가장 흐리다.
       const kA = (A.k * H) / A.bh;
-      const x0 = hx + m;
+      // 그림은 기울지 않고, 바깥 면의 힌지 쪽 끝을 따라 옆으로만 움직인다.
+      const x0 = project([[m, 0]], angle, thick)[0][0];
       const wOut = Math.max(clamp01(1 - 2 * Math.abs(e - 0.5)) / 2, 1e-4);
       const screen = panel(
         m, half - m, H / 2 - m, rS, A.rScreenHinge * straight,
       );
       outer?.draw(
-        poly(project(screen, angle)),
+        poly(project(screen, angle, thick)),
         x0, cy - (A.h * kA) / 2, kA,
         (x) => ((x * 0.9) / (2.5 * wOut)) * A.w,
         false,
