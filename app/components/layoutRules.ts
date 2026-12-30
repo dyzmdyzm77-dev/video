@@ -354,40 +354,12 @@ export function bestGridForCount(
   return { cols: best.cols, rows: best.rows };
 }
 
-/**
- * '화면 구성' 슬라이더가 고를 수 있는 개수(1 이 아니라 이 목록만) — 5, 7, 11,
- * 13 처럼 약수가 1×N 밖에 없어 타일이 심하게 늘어나는 소수를 사용자가 실수로
- * 고르지 않도록 뺐다(사용자 결정). 슬라이더는 이 배열의 '인덱스'를 움직이고
- * (native range 의 step 은 균일 간격만 지원해 이 목록처럼 듬성듬성한 값엔 못
- * 쓴다), 표시·미리보기는 이 배열에서 값을 꺼내 쓴다.
- */
-export const GRID_COUNT_OPTIONS = [2, 3, 4, 6, 8, 9, 10, 12, 14, 15, 16];
-
-/** A-4 · A-4(수정01) 화면 구성 시트가 방향마다 고를 수 있는 개수(사용자 지정
- *  2026-09-21: "세로에서는 2,3,4,8 로 해주고, 가로에서는 2,4,9,12,16"). 그 시트는
- *  지금 화면 방향 한 줄만 그리므로(only) 그 방향 목록 하나만 쓴다.
- *  A-1~A-3 은 위 GRID_COUNT_OPTIONS 그대로다. */
-export const GRID_COUNT_OPTIONS_PORTRAIT = [2, 3, 4, 8];
+/** '화면 구성' 시트(LayoutConfigSheet)가 방향마다 고를 수 있는 개수 — 모든 안 공통.
+ *  세로 2 · 3 · 8 은 Figma 시안의 1x2 · 1x3 · 2x4 다(사용자 지정 2026-12-30). 2x2(4)는
+ *  시안에 없어 뺐다. 가로는 시안이 없어 예전 목록 그대로다(사용자 지정 2026-09-21).
+ *  5 · 7 · 11 같은 소수는 1×N 밖에 안 돼 타일이 심하게 늘어나므로 넣지 말 것. */
+export const GRID_COUNT_OPTIONS_PORTRAIT = [2, 3, 8];
 export const GRID_COUNT_OPTIONS_LANDSCAPE = [2, 4, 9, 12, 16];
-
-/** count 와 가장 가까운 options 의 인덱스. 슬라이더 초기 위치 계산용.
- *  options 를 안 주면 GRID_COUNT_OPTIONS — 목록을 바꿔 쓰는 시트는 자기 목록을
- *  넘겨야 손잡이 칸이 안 어긋난다. */
-export function nearestGridCountIndex(
-  count: number,
-  options: readonly number[] = GRID_COUNT_OPTIONS,
-): number {
-  let bestIdx = 0;
-  let bestDiff = Infinity;
-  for (let i = 0; i < options.length; i++) {
-    const diff = Math.abs(options[i] - count);
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      bestIdx = i;
-    }
-  }
-  return bestIdx;
-}
 
 /** 가로(확대) 딤 위 UI 가 화면 좌우 끝에서 떨어지는 거리 — 네 안 공통.
  *

@@ -32,6 +32,7 @@ import EventKindChip from "../components/EventKindChip";
 import { useEventThumbs } from "../components/eventThumbs";
 import VariantPicker from "../components/VariantPicker";
 import { VARIANT_LABEL } from "../components/variantRoute";
+import LayoutConfigSheet from "../components/LayoutConfigSheet";
 import MoreSheet from "../components/MoreSheet";
 import AiSearchSheet from "../components/AiSearchSheet";
 import { VideoFitToast, useVideoFit } from "../components/VideoFitToast";
@@ -64,8 +65,6 @@ import {
   THUMB_MIN_H,
   autoGridCount,
   bestGridForCount,
-  GRID_COUNT_OPTIONS,
-  nearestGridCountIndex,
   IMMERSIVE_EDGE,
   IMMERSIVE_EXTRA_INSET,
   LANDSCAPE_BOTTOM_INSET,
@@ -255,12 +254,6 @@ export default function VariantA({
     portrait: number | null;
     landscape: number | null;
   }>({ portrait: 8, landscape: 16 });
-  // 방향별로 마지막에 잰 '자동' 개수. 시트는 두 방향을 한 화면에 같이 보여
-  // 주는데, 지금 안 보고 있는 방향은 실측할 길이 없어 마지막 값을 쓴다.
-  const autoCountSeen = useRef<{
-    portrait: number | null;
-    landscape: number | null;
-  }>({ portrait: null, landscape: null });
   // 기기가 가로로 긴 상태인가 — 판정은 useDeviceWide 하나에 모아 뒀다
   // (데스크톱 미리보기와 실기기가 회전을 다르게 표현해서다. useDeviceWidth.ts).
   const wideNow = useDeviceWide();
@@ -284,14 +277,7 @@ export default function VariantA({
     ? "landscape"
     : "portrait";
   const autoCount = autoGridCount(gridRatio);
-  autoCountSeen.current[orientKey] = autoCount;
   const gridCount = userCounts[orientKey] ?? autoCount;
-  // 시트의 두 슬라이더 시작값 — 방향마다 '지금 쓰이는 개수'.
-  const sheetCounts = {
-    portrait: userCounts.portrait ?? autoCountSeen.current.portrait ?? autoCount,
-    landscape:
-      userCounts.landscape ?? autoCountSeen.current.landscape ?? autoCount,
-  };
   const [mode, setMode] = useState<"live" | "recording">(
     () => readScreenState().mode,
   );
@@ -608,7 +594,9 @@ export default function VariantA({
         <LayoutConfigSheet
           open={sheetOpen}
           selected={userCounts}
-          resolved={sheetCounts}
+          current={gridCount}
+          ratio={gridRatio}
+          only={orientKey}
           onClose={() => setSheetOpen(false)}
           onPreview={(counts) => {
             setUserCounts(counts);
@@ -794,7 +782,9 @@ export default function VariantA({
       <LayoutConfigSheet
         open={sheetOpen}
         selected={userCounts}
-        resolved={sheetCounts}
+        current={gridCount}
+        ratio={gridRatio}
+        only={orientKey}
         onClose={() => setSheetOpen(false)}
         onPreview={(counts) => {
           setUserCounts(counts);
@@ -3405,244 +3395,6 @@ function FrozenImage({
     img.src = src;
   }, [src]);
   return <canvas ref={canvasRef} aria-label={alt} className={className} style={style} />;
-}
-
-// '화면 구성' 시트 — 기기 방향마다 '한 화면에 볼 채널 수'를 따로 정한다.
-// 눕혀 보면 16채널, 세로로 들면 8채널처럼 방향마다 알맞은 수가 다르다는 게
-// 사용자 요구다(2026-08-11). 두 슬라이더를 한 화면에 같이 두어, 지금 어느
-// 방향이든 두 값을 다 보고 정할 수 있게 한다.
-//
-// 여기서 정하는 건 개수뿐이다 — 그 개수를 몇 열 × 몇 행으로 나눌지는 그 화면
-// 에서 타일이 16:9 에 가장 가깝도록 bestGridForCount 가 고른다(layoutRules.ts).
-// 같은 8채널이라도 세로면 2×4, 가로면 4×2 가 되는 식이다.
-//
-// '자동'은 개수를 정하지 않고 영상 영역 비율에 맞춰(autoGridCount) 그때그때
-// 쓰겠다는 뜻 — 슬라이더를 만지면 그 순간 두 방향 모두 지금 값으로 고정된다.
-//
-// 슬라이더는 '적용'을 눌러야 반영되는 게 아니라 끄는 즉시(onPreview) 뒤 화면이
-// 따라온다 — 몇 개가 어떻게 보이는지 드래그하며 눈으로 확인하는 게 자연스럽다
-// (밝기 슬라이더처럼). '취소'는 시트를 열었을 때 값으로 되돌린다.
-type OrientCounts = { portrait: number | null; landscape: number | null };
-
-function LayoutConfigSheet({
-  open,
-  selected,
-  resolved,
-  onClose,
-  onPreview,
-}: {
-  open: boolean;
-  /** 방향별로 사용자가 직접 고른 개수. null 이면 그 방향은 '자동'. */
-  selected: OrientCounts;
-  /** 방향별로 지금 쓰이는 개수(자동이면 계산 결과) — 슬라이더 시작값. */
-  resolved: { portrait: number; landscape: number };
-  onClose: () => void;
-  /** 값이 바뀔 때마다 즉시 호출 — 화면이 바로 따라온다. */
-  onPreview: (counts: OrientCounts) => void;
-}) {
-  const [auto, setAuto] = useState(
-    selected.portrait === null && selected.landscape === null,
-  );
-  const [counts, setCounts] = useState({
-    portrait: resolved.portrait,
-    landscape: resolved.landscape,
-  });
-  // 시트를 열었을 때의 선택값 — '취소' 누르면 이 값으로 되돌린다.
-  const originalRef = useRef<OrientCounts>(selected);
-
-  useEffect(() => {
-    if (open) {
-      setAuto(selected.portrait === null && selected.landscape === null);
-      setCounts({ portrait: resolved.portrait, landscape: resolved.landscape });
-      originalRef.current = selected;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
-
-  // 자동인 채로 방향이 바뀌면(회전) 슬라이더도 새로 잰 값을 따라간다.
-  useEffect(() => {
-    if (!open || !auto) return;
-    setCounts({ portrait: resolved.portrait, landscape: resolved.landscape });
-  }, [open, auto, resolved.portrait, resolved.landscape]);
-
-  const preview = (
-    nextAuto: boolean,
-    next: { portrait: number; landscape: number },
-  ) => {
-    onPreview(nextAuto ? { portrait: null, landscape: null } : next);
-  };
-
-  const ROWS = [
-    {
-      key: "portrait" as const,
-      label: "세로 화면",
-      hint: "기기를 세로로 들었을 때",
-    },
-    { key: "landscape" as const, label: "가로 화면", hint: "기기를 눕혔을 때" },
-  ];
-
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 z-30"
-      aria-hidden={!open}
-    >
-      {/* 배경 딤 */}
-      <div
-        className={`absolute inset-0 transition-opacity duration-300 ease-out ${
-          open ? "pointer-events-auto" : ""
-        }`}
-        style={{
-          backgroundColor: "rgba(0,0,0,0.5)",
-          opacity: open ? 1 : 0,
-        }}
-        onClick={onClose}
-      />
-      {/* 시트 */}
-      <div
-        className={`absolute inset-x-0 mx-auto w-full max-w-[480px] flex max-h-[90%] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
-          open ? "pointer-events-auto" : ""
-        }`}
-        style={{
-          // 시트의 기준 컨테이너(콘텐츠 컬럼)가 안드로이드 시스템 네비 위에서 끝나므로
-          // bottom:0 이면 시스템 네비 바로 위에 딱 붙는다.
-          bottom: 0,
-          borderTopLeftRadius: "10px",
-          borderTopRightRadius: "10px",
-          transform: open ? "translateY(0%)" : "translateY(100%)",
-          // 닫혔을 땐 그림자를 끈다: 시트 윗변이 화면 하단에 걸쳐 shadow-2xl 이
-          // 화면 안쪽 하단 가장자리로 새어 올라오는 걸 막는다.
-          boxShadow: open ? undefined : "none",
-        }}
-      >
-        {/* 헤더 */}
-        <div
-          className="flex items-center justify-between"
-          style={{ height: "74px", padding: "0 20px" }}
-        >
-          <h2 className="text-[20px] font-bold leading-none text-neutral-900">
-            화면 구성
-          </h2>
-          <button
-            type="button"
-            aria-label="닫기"
-            onClick={onClose}
-            className="flex h-6 w-6 items-center justify-center"
-          >
-            <img src={`${BASE}/close.svg`} alt="" className="h-6 w-6" />
-          </button>
-        </div>
-
-        <div className="px-5 pb-2 overflow-y-auto">
-          <div
-            className="flex items-center justify-between"
-            style={{ marginBottom: "16px" }}
-          >
-            <h3 className="text-[20px] font-bold leading-none text-neutral-900">
-              화면 개수
-            </h3>
-            <button
-              type="button"
-              onClick={() => {
-                const next = !auto;
-                setAuto(next);
-                preview(next, counts);
-              }}
-              className="inline-flex items-center justify-center text-[14px] font-semibold leading-none"
-              style={{
-                height: "32px",
-                padding: "0 14px",
-                borderRadius: "16px",
-                backgroundColor: auto ? "#1D6CEB" : "#F2F2F2",
-                color: auto ? "#FFFFFF" : "#7F7F7F",
-              }}
-            >
-              자동
-            </button>
-          </div>
-
-          {/* disabled 를 안 쓴다 — 자동일 때 슬라이더를 막으면 자동을 먼저 꺼야만
-              드래그할 수 있어 한 단계가 더 든다. 항상 드래그 가능하게 두고
-              흐림(opacity)만 자동 상태를 알린다 — 만지는 순간 자동이 꺼진다.
-              슬라이더는 GRID_COUNT_OPTIONS 의 '인덱스'를 움직인다 — native range
-              의 step 은 균일 간격만 지원해 2,3,4,6,8,9,12,16 처럼 듬성듬성한
-              목록엔 못 쓴다. */}
-          {ROWS.map(({ key, label, hint }) => (
-            <div key={key} style={{ marginBottom: "18px" }}>
-              <div className="flex items-baseline justify-between">
-                <span className="text-[15px] font-semibold leading-none text-neutral-900">
-                  {label}
-                  <span
-                    className="text-[12px] font-medium"
-                    style={{ color: "#A4A4A4", marginLeft: "6px" }}
-                  >
-                    {hint}
-                  </span>
-                </span>
-                <span className="text-[15px] font-semibold leading-none text-neutral-900">
-                  {counts[key]}채널
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={GRID_COUNT_OPTIONS.length - 1}
-                step={1}
-                value={nearestGridCountIndex(counts[key])}
-                onChange={(e) => {
-                  const next = {
-                    ...counts,
-                    [key]: GRID_COUNT_OPTIONS[Number(e.target.value)],
-                  };
-                  setAuto(false);
-                  setCounts(next);
-                  preview(false, next);
-                }}
-                className="w-full"
-                style={{
-                  accentColor: "#1D6CEB",
-                  opacity: auto ? 0.4 : 1,
-                  marginTop: "8px",
-                }}
-              />
-              <div
-                className="flex items-center justify-between text-[12px]"
-                style={{ color: "#A4A4A4" }}
-              >
-                <span>{GRID_COUNT_OPTIONS[0]}</span>
-                <span>{GRID_COUNT_OPTIONS[GRID_COUNT_OPTIONS.length - 1]}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* 버튼 */}
-        <div
-          className="flex items-center"
-          style={{ gap: "8px", padding: "0 20px", height: "90px" }}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              onPreview(originalRef.current);
-              onClose();
-            }}
-            className="flex-1 border border-neutral-300 bg-white text-[16px] font-semibold text-neutral-900"
-            style={{ height: "50px", borderRadius: "4px" }}
-          >
-            취소
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 bg-[#1D6CEB] text-[16px] font-semibold text-white"
-            style={{ height: "50px", borderRadius: "4px" }}
-          >
-            적용
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 // 상단 바(장소명 + 실시간/녹화영상) — 다채널·확대뷰·클라우드 이벤트 화면이
