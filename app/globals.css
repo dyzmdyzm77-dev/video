@@ -2226,7 +2226,7 @@ html[data-landscape="true"] .asis-frame[data-punch="corner"] .punch-hole {
    회색(#2A2A2A) 그대로다. 앞에서 보면 화면 둘레의 검정 베젤은 그대로고 맨 바깥 테만
    금속이다 — 애플 제품 렌더처럼 위에서 빛을 받아 위가 밝고 아래가 어둡고, 바깥 윤곽에
    어두운 실선이 돈다. 옆면은 접고 펴는 전환(duoFold.ts)에서 보인다.
-   색은 duoFold.ts 의 RING 과 같아야 전환의 처음·끝이 안 튄다.
+   색은 duoFold.ts 가 그리는 금속(METAL_DARK ~ METAL_LIGHT)과 어긋나면 전환의 처음·끝이 튄다.
    비교 자리는 Duo 에만 있는 구멍 값(corner · none)으로 알아본다. */
 html:is([data-duo="folded"], [data-duo="open"]) .device-frame,
 .asis-frame:is([data-punch="corner"], [data-punch="none"]) {

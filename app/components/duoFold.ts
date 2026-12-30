@@ -18,7 +18,10 @@
 // blurLight · 밝기 식이 그 셰이더의 식이다.
 //
 // 만드는 법: 바뀌기 전·후 화면을 복제해 두고, 반쪽 유리의 투영 모양을 매 프레임
-// 다각형으로 계산해 clip-path 로 오려 낸다. 진짜 화면은 그동안 숨겨 뒀다가 끝나면 편다.
+// 계산한다. 몸체·검정 면·어둠은 캔버스에 칠하고, 화면(복제본)은 둥근 네모 창을 판과
+// 똑같이 기울여 자른다 — **매 프레임 바뀌는 건 캔버스 그림과 transform 뿐**이다
+// (clip-path · mask-image 를 매 프레임 갈면 주변이 검게 깜빡인다 — 아래 Pane 주석).
+// 진짜 화면은 그동안 숨겨 뒀다가 끝나면 편다.
 // ============================================================================
 
 /** 힌지 스프링 — 애플 제품 페이지의 열고 닫기와 같다(0.7초 · 튕김 없음). */
@@ -262,11 +265,43 @@ const blurLight = (x: number) => {
   return l * l;
 };
 
-/** 복제 화면 한 장(또렷한 장 + 흐린 겹 + 어둠)을 담는 창. */
+/** 3×3 사영 행렬(행 우선)의 역행렬. */
+const inv3 = (m: number[]) => {
+  const [a, b, c, d, e, f, g, h, i] = m;
+  const A = e * i - f * h, B = c * h - b * i, C = b * f - c * e;
+  const D = f * g - d * i, E = a * i - c * g, F = c * d - a * f;
+  const G = d * h - e * g, H = b * g - a * h, I = a * e - b * d;
+  const det = a * A + b * D + c * G;
+  return [A, B, C, D, E, F, G, H, I].map((x) => x / det);
+};
+/** 3×3 사영 행렬 → CSS matrix3d(깊이 축은 건드리지 않는다). */
+const css3 = (m: number[]) =>
+  `matrix3d(${m[0]},${m[3]},0,${m[6]},${m[1]},${m[4]},0,${m[7]},0,0,1,0,${m[2]},${m[5]},0,${m[8]})`;
+
+/**
+ * 복제 화면 한 장(또렷한 장 + 흐린 겹)을 담는 창.
+ *
+ * 매 프레임 바뀌는 건 **transform · opacity 뿐**이다(사용자 지적 2026-12-31: "주변이
+ * 검정색으로 막 깜빡깜빡거려"). 예전엔 창을 clip-path 다각형으로, 흐린 겹을
+ * mask-image 그라데이션으로 매 프레임 새로 잘랐는데, 그 자름은 프레임마다 다시
+ * 그려야 하는 그림이라 그래픽 카드가 한 박자 늦으면 **자르기 전 모습**이 그대로
+ * 비쳤다. 지금은
+ *  - 창: 둥근 네모(overflow) 하나를 판과 똑같이 기울이고(사영 행렬), 그 안에서
+ *    기울임을 되돌려 그림은 평평하게 둔다.
+ *  - 흐린 겹: 그라데이션은 처음 한 번만 그려 두고, 가로로 늘이는 것으로 폭을 바꾼다
+ *    (흐림 세기는 기준선에서 잰 거리에 비례하므로, 겹마다의 경계가 기준선을 중심으로
+ *    한꺼번에 늘었다 준다). 안의 그림은 거꾸로 줄여 제 크기를 지킨다.
+ */
 class Pane {
-  readonly win: HTMLElement;
+  private readonly clip: HTMLElement;
+  private readonly flat: HTMLElement;
   private readonly sheets: HTMLElement[] = [];
-  private readonly shade: HTMLElement;
+  private readonly wraps: HTMLElement[] = [];
+  private readonly counters: HTMLElement[] = [];
+  /** 겹 i 가 시작하는 흐림 세기(0 번은 또렷한 장). */
+  private readonly needs: number[];
+  /** 기준선에서 화면 끝까지(앱 px). */
+  private readonly span: number;
   private feeds: [HTMLCanvasElement, HTMLVideoElement][] = [];
   /**
    * 또렷한 장의 영상을 진짜 화면의 지금 장면으로 다시 그린다. 복제본은 찍은 순간에
@@ -275,7 +310,7 @@ class Pane {
    * 어차피 뭉개져 있어 그대로 둔다.
    */
   refresh() {
-    if (this.win.style.visibility !== "visible") return;
+    if (this.clip.style.visibility !== "visible") return;
     for (const [cv, video] of this.feeds) {
       if (!video.isConnected || video.readyState < 2) continue;
       try {
@@ -283,69 +318,122 @@ class Pane {
       } catch {}
     }
   }
+  /**
+   * @param anchor 흐림이 시작하는 기준선 — 기준 변에서 잰 거리(앱 px)
+   * @param unit 흐림 세기 1 이 되는 거리의 **가장 짧은 값**(앱 px). 이때가 늘임 1 배다
+   * @param fromRight 기준 변이 오른쪽 끝인가
+   */
   constructor(
     stage: HTMLElement,
     make: Make,
     pose: Pose,
-    private readonly steps: number[],
+    steps: number[],
+    anchor: number,
+    private readonly unit: number,
+    fromRight: boolean,
   ) {
-    this.win = div(stage, "inset:0;visibility:hidden");
-    const size = `left:0;top:0;width:${pose.w}px;height:${pose.h}px;transform-origin:0 0`;
-    for (const r of [0, ...steps]) {
-      const sheet = div(this.win, size);
-      // 흐린 결과를 한 번만 그려 두고 겹으로 쓰게 한다(will-change).
-      const holder = r
-        ? div(sheet, `inset:0;filter:blur(${r}px);will-change:transform`)
-        : sheet;
-      const copy = make();
-      holder.appendChild(copy);
-      if (!r) {
-        const cvs = copy.querySelectorAll("canvas");
-        this.feeds = make.live.map(([i, video]) => [cvs[i], video]);
-      }
+    this.clip = div(stage, "left:0;top:0;overflow:hidden;transform-origin:0 0;visibility:hidden");
+    this.flat = div(this.clip, "left:0;top:0;width:0;height:0;transform-origin:0 0");
+    this.needs = [0, ...steps.map(blurNeed)];
+    this.span = pose.w - anchor;
+    const size = `top:0;width:${pose.w}px;height:${pose.h}px`;
+    const edge = fromRight ? "100% 0" : "0 0";
+    [0, ...steps].forEach((r, i) => {
+      // 흐린 겹은 가로로 수십 배까지 늘어난다 — 장 크기에서 잘라 둬야 그래픽 카드가
+      // 화면 밖까지 그릴 자리를 잡지 않는다.
+      const sheet = div(
+        this.flat,
+        `left:0;${size};transform-origin:0 0${r ? ";overflow:hidden" : ""}`,
+      );
       this.sheets.push(sheet);
-    }
-    this.shade = div(this.win, "inset:0");
+      const copy = make();
+      if (!r) {
+        sheet.appendChild(copy);
+        const cvs = copy.querySelectorAll("canvas");
+        this.feeds = make.live.map(([k, video]) => [cvs[k], video]);
+        return;
+      }
+      const from = this.needs[i - 1] * unit;
+      const to = Math.max(this.needs[i] * unit, from + 0.1);
+      const mask = `linear-gradient(${fromRight ? "to left" : "to right"},transparent ${from.toFixed(2)}px,#000 ${to.toFixed(2)}px)`;
+      const wrap = div(
+        sheet,
+        `top:0;height:100%;left:${fromRight ? 0 : anchor}px;width:${this.span}px;transform-origin:${edge};will-change:transform,opacity;-webkit-mask-image:${mask};mask-image:${mask}`,
+      );
+      const counter = div(wrap, `inset:0;transform-origin:${edge}`);
+      // 흐린 결과를 한 번만 그려 두고 겹으로 쓰게 한다(will-change).
+      const holder = div(
+        counter,
+        `left:${fromRight ? 0 : -anchor}px;${size};filter:blur(${r}px);will-change:transform`,
+      );
+      holder.appendChild(copy);
+      this.wraps.push(wrap);
+      this.counters.push(counter);
+    });
   }
   /**
-   * @param scale 앱 px → 페이지 px
-   * @param blurAt 흐림 세기가 x 가 되는 자리(앱 px) — fromRight 면 오른쪽 끝에서 잰다
-   * @param shade 어둠(CSS background, 페이지 좌표)
+   * @param m 창(둥근 네모)을 화면에 찍는 사영 행렬
+   * @param w,h 창 크기 · rHinge,rFree 모서리(판 위의 길이)
+   * @param x,y,scale 그림 자리(무대 px) · 앱 px → 무대 px
+   * @param q 흐림 세기 1 이 되는 거리(앱 px) — 길수록 덜 흐리다
    */
   draw(
-    clip: string,
+    m: number[],
+    w: number,
+    h: number,
+    rHinge: number,
+    rFree: number,
     x: number,
     y: number,
     scale: number,
-    blurAt: (x: number) => number,
-    fromRight: boolean,
-    shade: string,
+    q: number,
   ) {
-    this.win.style.visibility = "visible";
-    this.win.style.clipPath = clip;
-    const dir = fromRight ? "to left" : "to right";
-    this.sheets.forEach((s, i) => {
-      s.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+    const norm = m.map((v) => v / m[8]);
+    const c = this.clip.style;
+    c.visibility = "visible";
+    c.width = `${w}px`;
+    c.height = `${h}px`;
+    c.borderRadius = `${rHinge}px ${rFree}px ${rFree}px ${rHinge}px`;
+    c.transform = css3(norm);
+    this.flat.style.transform = css3(inv3(norm));
+    const stretch = q / this.unit;
+    // 첫 겹은 기준선에서 바로 시작해 끝없이 넓어진다 — 화면이 통째로 비탈 안에 들어온
+    // 뒤로는 더 늘이지 않고 그만큼 옅게만 한다(같은 결과다).
+    const cap = this.span / (this.needs[1] * this.unit);
+    this.sheets.forEach((el, i) => {
+      el.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
       if (!i) return;
-      const from = Math.min(1e5, blurAt(blurNeed(i > 1 ? this.steps[i - 2] : 0)));
-      const to = Math.min(1e5, blurAt(blurNeed(this.steps[i - 1])));
-      // "visible" 로 두면 창을 숨겨도(hide) 이 겹만 남아 보인다 — 비워서 창을 따르게 한다.
-      s.style.visibility = from > 5000 ? "hidden" : "";
-      s.style.maskImage = `linear-gradient(${dir},transparent ${from.toFixed(1)}px,#000 ${Math.max(to, from + 0.1).toFixed(1)}px)`;
+      const wrap = this.wraps[i - 1].style;
+      const k = Math.min(stretch, cap);
+      const alpha = i === 1 ? k / stretch : 1;
+      // 이 겹이 시작하는 자리가 화면 밖이거나 거의 안 보이면 뺀다.
+      // ("visible" 로 두면 창을 숨겨도 이 겹만 남는다 — 비워서 창을 따르게 한다.)
+      if (this.needs[i - 1] * q >= this.span || alpha < 0.004) {
+        wrap.visibility = "hidden";
+        return;
+      }
+      wrap.visibility = "";
+      wrap.opacity = alpha.toFixed(4);
+      wrap.transform = `scaleX(${k})`;
+      this.counters[i - 1].style.transform = `scaleX(${1 / k})`;
     });
-    this.shade.style.background = shade;
   }
   hide() {
-    this.win.style.visibility = "hidden";
+    this.clip.style.visibility = "hidden";
   }
 }
 
-/** [페이지 x, 밝기] 점들을 어둠 그라디언트로. */
-const shadeOf = (pts: [number, number][]) =>
-  `linear-gradient(to right,${pts
-    .sort((a, b) => a[0] - b[0])
-    .map(([x, l]) => `rgba(0,0,0,${(1 - l).toFixed(3)}) ${x.toFixed(1)}px`)
-    .join(",")})`;
+/** [무대 x, 밝기] 점들을 어둠 그라데이션으로(캔버스). */
+const tone = (g: CanvasRenderingContext2D, pts: [number, number][]) => {
+  const s = pts.slice().sort((a, b) => a[0] - b[0]);
+  const x0 = s[0][0];
+  const x1 = s[s.length - 1][0];
+  const ink = (l: number) => `rgba(0,0,0,${clamp01(1 - l).toFixed(3)})`;
+  if (x1 - x0 < 0.01) return ink(s[0][1]);
+  const grad = g.createLinearGradient(x0, 0, x1, 0);
+  for (const [px, l] of s) grad.addColorStop(clamp01((px - x0) / (x1 - x0)), ink(l));
+  return grad;
+};
 
 let finishCurrent: (() => void) | null = null;
 
@@ -394,12 +482,17 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
   let sh = 0;
   const canvases: HTMLCanvasElement[] = [];
   const place = (poses: Pose[]) => {
-    // 덮개가 설 때 원근으로 커지는 몫·두께·바닥 그림자(0 20px 60px)까지 담는다.
-    const pad = Math.max(...poses.map((p) => p.bw)) * 0.16 + 70;
-    const x0 = Math.max(0, Math.floor(Math.min(...poses.map((p) => p.left)) - pad));
-    const y0 = Math.max(0, Math.floor(Math.min(...poses.map((p) => p.bottom - p.bh)) - pad));
-    const x1 = Math.min(window.innerWidth, Math.ceil(Math.max(...poses.map((p) => p.left + p.bw)) + pad));
-    const y1 = Math.min(window.innerHeight, Math.ceil(Math.max(...poses.map((p) => p.bottom)) + pad + 30));
+    // 덮개가 설 때 원근으로 커지는 몫(세로 10%)·두께·바닥 그림자(0 20px 60px)까지 담는다.
+    // 넉넉히 잡을수록 캔버스가 커지므로 딱 필요한 만큼만.
+    const bw = Math.max(...poses.map((p) => p.bw));
+    const bh = Math.max(...poses.map((p) => p.bh));
+    const padX = bw * 0.02 + 84;
+    const padTop = bh * 0.11 + 24;
+    const padBottom = Math.max(padTop, 104);
+    const x0 = Math.max(0, Math.floor(Math.min(...poses.map((p) => p.left)) - padX));
+    const y0 = Math.max(0, Math.floor(Math.min(...poses.map((p) => p.bottom - p.bh)) - padTop));
+    const x1 = Math.min(window.innerWidth, Math.ceil(Math.max(...poses.map((p) => p.left + p.bw)) + padX));
+    const y1 = Math.min(window.innerHeight, Math.ceil(Math.max(...poses.map((p) => p.bottom)) + padBottom));
     ox = x0;
     oy = y0;
     sw = x1 - x0;
@@ -427,17 +520,20 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
     canvases.push(c);
     return c.getContext("2d");
   };
-  const rearMetal = canvas();
-  const rearFace = div(stage, "inset:0;background:#000");
+  /**
+   * 검정 면·금속·어둠은 전부 캔버스에 칠한다 — 캔버스는 그린 그대로만 보이므로
+   * 자름을 놓쳐 검정이 번지는 일이 없다. 화면(복제본)이 그 사이에 끼어야 해서 석 장이다.
+   *  under — 고정된 반쪽의 몸체와 검정 면
+   *  (고정된 반쪽의 화면)
+   *  mid   — 그 화면 위의 어둠 · 덮개 그림자, 덮개의 몸체와 검정 면
+   *  (덮개의 화면)
+   *  over  — 덮개 화면 위의 어둠, 접히는 골
+   */
+  const under = canvas();
   const rearSlot = div(stage, "inset:0");
-  // 덮개가 고정된 반쪽 위에 드리우는 그림자.
-  const rearShade = div(stage, "inset:0");
-  // 덮개의 윤곽(두께 포함) — 면을 그 위에 덮으면 남는 띠가 옆면이다.
-  const coverMetal = canvas();
-  const coverFace = div(stage, "inset:0;background:#000");
+  const mid = canvas();
   const coverSlot = div(stage, "inset:0");
-  // 화면이 접히는 자리의 골.
-  const crease = div(stage, "inset:0");
+  const over = canvas();
 
   let raf = 0;
   let done = false;
@@ -474,11 +570,14 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
   let innerLeft: Pane | null = null;
   let innerRight: Pane | null = null;
   const build = (make: Make, pose: Pose, isOuter: boolean) => {
-    if (isOuter) outer = new Pane(coverSlot, make, pose, BLUR_STEPS);
+    // 바깥 화면의 흐림은 왼쪽 끝에서, 안쪽 화면은 오른쪽 끝에서 45% 지난 데서 시작한다.
+    // 셋째 값은 가장 흐릴 때(바깥 반쯤 열림 · 안쪽 막 열림)의 거리다 — 아래 qOut · qIn.
+    if (isOuter) outer = new Pane(coverSlot, make, pose, BLUR_STEPS, 0, 0.72 * pose.w, false);
     else {
+      const [anchor, unit] = [0.45 * pose.w, 0.22 * pose.w];
       // 고정된 반쪽은 힌지 바로 옆 띠만 살짝 흐려진다 — 작은 겹 둘이면 된다.
-      innerRight = new Pane(rearSlot, make, pose, BLUR_STEPS.slice(0, 2));
-      innerLeft = new Pane(coverSlot, make, pose, BLUR_STEPS);
+      innerRight = new Pane(rearSlot, make, pose, BLUR_STEPS.slice(0, 2), anchor, unit, true);
+      innerLeft = new Pane(coverSlot, make, pose, BLUR_STEPS, anchor, unit, true);
     }
   };
   build(beforeMake, before, unfolding);
@@ -507,9 +606,50 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
         const s = eye / (eye - (u * Math.sin(a) + n * Math.cos(a) + lift));
         return [hx + (u * Math.cos(a) - n * Math.sin(a)) * s, cy + v * s];
       });
-    const poly = (pts: Pt[]) =>
-      `polygon(${pts.map(([x, y]) => `${x.toFixed(2)}px ${y.toFixed(2)}px`).join(",")})`;
-    const body = panel(0, half, H / 2, rO, rH);
+    /** 판 위의 네모(u0 에서 시작 · 높이 2·hh)를 무대에 찍는 사영 행렬 — project 와 같은 식. */
+    const plane = (u0: number, hh: number, a: number, n: number) => {
+      const c = Math.cos(a);
+      const sn = Math.sin(a);
+      const d0 = eye - n * c - lift;
+      const a11 = eye * c - hx * sn;
+      return [
+        a11, 0, hx * d0 - eye * n * sn + u0 * a11,
+        -cy * sn, eye, cy * d0 - cy * sn * u0 - eye * hh,
+        -sn, 0, d0 - sn * u0,
+      ];
+    };
+    const fill = (g: CanvasRenderingContext2D | null, pts: Pt[], style: string | CanvasGradient) => {
+      if (!g) return;
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.closePath();
+      g.fillStyle = style;
+      g.fill();
+    };
+    /**
+     * 기울어진 창의 가장자리는 계단이 진다 — 검정 테두리 쪽 변(line)을 가는 검정 선으로
+     * 덮는다. 그림은 기울지 않아 창의 바깥 끝(원근으로 키가 큰 쪽)에선 위아래가 모자란데,
+     * 그 틈(top 위 · bottom 아래)도 검정으로 반듯하게 메운다.
+     */
+    const hem = (pts: Pt[], line: Pt[], top: number, bottom: number) => {
+      if (!over) return;
+      over.save();
+      over.beginPath();
+      pts.forEach(([x, y], i) => (i ? over.lineTo(x, y) : over.moveTo(x, y)));
+      over.closePath();
+      over.clip();
+      over.fillStyle = "#000";
+      over.fillRect(0, 0, sw, top + 0.75);
+      over.fillRect(0, bottom - 0.75, sw, sh);
+      over.restore();
+      over.beginPath();
+      line.forEach(([x, y], i) => (i ? over.lineTo(x, y) : over.moveTo(x, y)));
+      over.lineWidth = 1.5;
+      over.lineJoin = "round";
+      over.strokeStyle = "#000";
+      over.stroke();
+    };
+    for (const g of [under, mid, over]) g?.clearRect(0, 0, sw, sh);
     const face = panel(
       rim * straight,
       half - rim,
@@ -529,7 +669,6 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
     shadow.style.width = `${hx + half - shadowLeft}px`;
     shadow.style.height = `${H}px`;
     shadow.style.borderRadius = `${rO}px`;
-    rearFace.style.clipPath = poly(project(face, 0));
 
     /**
      * 금속 몸체 한 덩어리 — 둘레(둥근 모서리 포함)를 따라, 그리고 두께 방향의 둥근
@@ -541,7 +680,6 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
      */
     const solid = (g: CanvasRenderingContext2D | null, a: number, n0: number) => {
       if (!g) return;
-      g.clearRect(0, 0, sw, sh);
       // 모서리를 더 잘게 — 조각이 눈에 띄지 않게.
       const ring = panel(0, half, H / 2, rO, rH, 20);
       const nor = normals(ring);
@@ -593,17 +731,15 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
       // 안테나 띠 — 위·아래 변 쪽에 가까운 곧은 구간 위의 좁은 띠.
       const band = Math.max(1.2, 0.012 * H);
       const vBand = H / 2 - 1.25 * rO;
-      g.lineWidth = 0.6;
-      g.lineJoin = "round";
+      // 조각을 하나씩 칠하면 한 프레임에 수천 번 그리게 돼 그래픽 카드가 밀린다
+      // (주변이 검게 깜빡이던 원인의 하나). 같은 색끼리 한 길로 묶어 한 번에 칠한다.
+      const bins = new Map<string, Path2D>();
       const quad = (p: { x: number; y: number }[], fill: string) => {
-        g.beginPath();
-        g.moveTo(p[0].x, p[0].y);
-        for (let k = 1; k < p.length; k++) g.lineTo(p[k].x, p[k].y);
-        g.closePath();
-        g.fillStyle = fill;
-        g.strokeStyle = fill;
-        g.fill();
-        g.stroke(); // 조각 사이 틈을 메운다.
+        let path = bins.get(fill);
+        if (!path) bins.set(fill, (path = new Path2D()));
+        path.moveTo(p[0].x, p[0].y);
+        for (let k = 1; k < p.length; k++) path.lineTo(p[k].x, p[k].y);
+        path.closePath();
       };
       for (let i = 0; i < ring.length; i++) {
         const j = (i + 1) % ring.length;
@@ -630,7 +766,7 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
           // 빛은 위에서 온다 — 위를 본 면은 조명을, 아래를 본 면은 바닥의 어둠을 비춘다.
           v = lerp(v, 0.97, 0.9 * smooth(0.35, 0.8, -ny));
           v *= lerp(1, 0.4, smooth(0.3, 0.85, ny));
-          quad(q, metalRgb(v));
+          quad(q, metalRgb(Math.round(v * 120) / 120));
         }
         // 곧은 세로 변(바깥 끝) 위의 안테나 띠.
         const [u0, v0] = ring[i];
@@ -653,94 +789,132 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
           }
         }
       }
+      // 안테나 띠는 금속 위에 얹히므로 맨 나중에.
+      const bands = bins.get(ANTENNA);
+      bins.delete(ANTENNA);
+      if (bands) bins.set(ANTENNA, bands);
+      g.lineWidth = 0.6;
+      g.lineJoin = "round";
+      for (const [color, path] of bins) {
+        g.fillStyle = color;
+        g.strokeStyle = color;
+        g.fill(path);
+        g.stroke(path); // 조각 사이 틈을 메운다.
+      }
     };
-    solid(rearMetal, 0, -thick);
-    solid(coverMetal, angle, 0);
-    coverFace.style.clipPath = poly(project(face, angle, front));
-
-    const edgeIn = project([[half, 0]], angle)[0][0];
-    // 덮개 그림자 — 덮개 끝에서 고정된 반쪽 위로 떨어진다. 설수록 옅어진다.
-    rearShade.style.clipPath = poly(project(face, 0));
-    const cast = Math.max(0, Math.cos(angle)) * smooth(0, 12, deg);
-    rearShade.style.background = cast
-      ? `linear-gradient(to right,rgba(0,0,0,${(0.6 * cast).toFixed(3)}) ${edgeIn.toFixed(1)}px,rgba(0,0,0,0) ${(edgeIn + 0.5 * half).toFixed(1)}px)`
-      : "none";
-
-    // 접히는 골 — 덮개 쪽은 어둡고 고정된 쪽은 빛이 살짝 걸린다. 펴지면 사라진다.
-    const depth = eye / (eye - lift);
-    const fold = deg >= 90 ? Math.sin(angle) : 0;
-    const cw = 0.09 * half;
-    const ch = (H / 2 - m) * depth;
-    crease.style.clipPath = poly([
-      [hx - cw, cy - ch], [hx + cw, cy - ch], [hx + cw, cy + ch], [hx - cw, cy + ch],
-    ]);
-    crease.style.background = fold
-      ? `linear-gradient(to right,rgba(0,0,0,0) ${(hx - cw).toFixed(1)}px,rgba(0,0,0,${(0.55 * fold).toFixed(3)}) ${(hx - 1).toFixed(1)}px,rgba(255,255,255,${(0.14 * fold).toFixed(3)}) ${(hx + 1).toFixed(1)}px,rgba(255,255,255,0) ${(hx + cw * 0.7).toFixed(1)}px)`
-      : "none";
+    solid(under, 0, -thick);
+    fill(under, project(face, 0), "#000");
 
     // 안쪽 그림은 고정된 반쪽의 면(깊이 lift)에 평평하게 놓인다.
+    const depth = eye / (eye - lift);
     const kB = ((B.k * H) / B.bh) * depth;
     const inX = hx - (B.w * kB) / 2;
     const inY = cy - (B.h * kB) / 2;
     const inW = B.w * kB;
     // 안쪽 화면의 흐림 — 오른쪽 끝에서 45% 지난 데서 시작해 왼쪽 끝으로 갈수록 세진다.
     const wIn = Math.max(1 - e, 1e-4);
-    const innerAt = (x: number) => (0.45 + (x * 0.55) / (2.5 * wIn)) * B.w;
+    const qIn = (0.55 * B.w) / (2.5 * wIn);
     const innerBlur = (fromRight: number) =>
       clamp01(((fromRight / B.w - 0.45) / 0.55) * 2.5 * wIn);
+    const inner: [number, number, number, number] = [half - m + 0.5, H - 2 * m, 0, rS];
+    if (deg > 1 && innerRight) {
+      innerRight.draw(plane(-0.5, H / 2 - m, 0, 0), ...inner, inX, inY, kB, qIn);
+      fill(mid, project(innerScreen, 0), `rgba(0,0,0,${(1 - smooth(2, 20, deg)).toFixed(3)})`);
+    } else innerRight?.hide();
+
+    // 덮개 그림자 — 덮개 끝에서 고정된 반쪽 위로 떨어진다. 설수록 옅어진다.
+    const edgeIn = project([[half, 0]], angle)[0][0];
+    const cast = Math.max(0, Math.cos(angle)) * smooth(0, 12, deg);
+    if (cast && mid) {
+      const grad = mid.createLinearGradient(edgeIn, 0, edgeIn + 0.5 * half, 0);
+      grad.addColorStop(0, `rgba(0,0,0,${(0.6 * cast).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      fill(mid, project(face, 0), grad);
+    }
+    solid(mid, angle, 0);
+    fill(mid, project(face, angle, front), "#000");
+
     // 도는 반쪽 위의 점 t(0 = 힌지, 1 = 바깥 끝)가 화면에 찍히는 x.
     const along = (t: number) => project([[t * half, 0]], angle, front)[0][0];
     const T = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
-    if (deg > 1)
-      innerRight?.draw(
-        poly(project(innerScreen, 0)),
-        inX, inY, kB, innerAt, true,
-        `rgba(0,0,0,${(1 - smooth(2, 20, deg)).toFixed(3)})`,
-      );
-    else innerRight?.hide();
-
+    // 딱 모로 섰을 때는 화면이 실선이라 안 그린다(기울임 행렬도 거기서 터진다).
+    const edgeOn = Math.abs(Math.cos(angle)) < 0.02;
     if (deg < 90) {
-      // 바깥 화면 — 반쯤 열렸을 때 가장 흐리다.
-      const kA = (A.k * H) / A.bh;
-      // 그림은 기울지 않고, 바깥 면의 힌지 쪽 끝을 따라 옆으로만 움직인다.
-      const x0 = project([[m, 0]], angle, thick)[0][0];
-      const wOut = Math.max(clamp01(1 - 2 * Math.abs(e - 0.5)) / 2, 1e-4);
-      const screen = panel(
-        m, half - m, H / 2 - m, rS, A.rScreenHinge * straight,
-      );
-      outer?.draw(
-        poly(project(screen, angle, thick)),
-        x0, cy - (A.h * kA) / 2, kA,
-        (x) => ((x * 0.9) / (2.5 * wOut)) * A.w,
-        false,
-        shadeOf(
-          T.map((t): [number, number] => {
-            const px = along(t);
-            const wipe = lerp(1, 1 - smooth(0, 1, t), clamp01(2.75 * wOut));
-            const blur = clamp01(((px - x0) / kA / A.w / 0.9) * 2.5 * wOut);
-            return [px, lerp(MIN_LIGHT, 1, wipe) * blurLight(blur)];
-          }),
-        ),
-      );
       innerLeft?.hide();
+      if (edgeOn || !outer || !over) outer?.hide();
+      else {
+        // 바깥 화면 — 반쯤 열렸을 때 가장 흐리다.
+        const kA = (A.k * H) / A.bh;
+        // 그림은 기울지 않고, 바깥 면의 힌지 쪽 끝을 따라 옆으로만 움직인다.
+        const x0 = project([[m, 0]], angle, thick)[0][0];
+        const wOut = Math.max(clamp01(1 - 2 * Math.abs(e - 0.5)) / 2, 1e-4);
+        const rHingeS = A.rScreenHinge * straight;
+        outer.draw(
+          plane(m, H / 2 - m, angle, thick),
+          half - 2 * m, H - 2 * m, rHingeS, rS,
+          x0, cy - (A.h * kA) / 2, kA,
+          (0.9 * A.w) / (2.5 * wOut),
+        );
+        const rimOut = project(panel(m, half - m, H / 2 - m, rS, rHingeS), angle, thick);
+        fill(
+          over,
+          rimOut,
+          tone(
+            over,
+            T.map((t): [number, number] => {
+              const px = along(t);
+              const wipe = lerp(1, 1 - smooth(0, 1, t), clamp01(2.75 * wOut));
+              const blur = clamp01(((px - x0) / kA / A.w / 0.9) * 2.5 * wOut);
+              return [px, lerp(MIN_LIGHT, 1, wipe) * blurLight(blur)];
+            }),
+          ),
+        );
+        hem(rimOut, [...rimOut, rimOut[0]], cy - (A.h * kA) / 2, cy + (A.h * kA) / 2);
+      }
     } else {
       outer?.hide();
-      innerLeft?.draw(
-        poly(project(innerScreen, angle)),
-        inX, inY, kB, innerAt, true,
-        shadeOf(
-          T.map((t): [number, number] => {
-            const px = along(t);
-            const fromRight = (inX + inW - px) / kB;
-            const wipe = lerp(1, 1 - smooth(0, 1, t), clamp01(2.75 * wIn));
-            // 왼쪽 끝으로 갈수록 한 번 더 어두워진다(애플 셰이더의 inner shadow).
-            const edge = lerp(
-              1, smooth(0.05, 0.5, 1 - fromRight / B.w), smooth(0, 0.55, wIn),
-            );
-            return [px, lerp(MIN_LIGHT, 1, wipe * edge) * blurLight(innerBlur(fromRight))];
-          }),
-        ),
-      );
+      if (edgeOn || !innerLeft || !over) innerLeft?.hide();
+      else {
+        innerLeft.draw(plane(-0.5, H / 2 - m, angle, 0), ...inner, inX, inY, kB, qIn);
+        const rimIn = project(innerScreen, angle);
+        fill(
+          over,
+          rimIn,
+          tone(
+            over,
+            T.map((t): [number, number] => {
+              const px = along(t);
+              const fromRight = (inX + inW - px) / kB;
+              const wipe = lerp(1, 1 - smooth(0, 1, t), clamp01(2.75 * wIn));
+              // 왼쪽 끝으로 갈수록 한 번 더 어두워진다(애플 셰이더의 inner shadow).
+              const edge = lerp(
+                1, smooth(0.05, 0.5, 1 - fromRight / B.w), smooth(0, 0.55, wIn),
+              );
+              return [px, lerp(MIN_LIGHT, 1, wipe * edge) * blurLight(innerBlur(fromRight))];
+            }),
+          ),
+        );
+        // 힌지 쪽 변은 화면이 이어지는 자리라 뺀다 — 둘레 점은 바깥 위 모서리에서 시작해
+        // 힌지 아래 · 힌지 위 순서다(panel).
+        const q3 = (rimIn.length / 4) * 2;
+        hem(rimIn, [rimIn[rimIn.length - 1], ...rimIn.slice(0, q3 + 1)], inY, inY + B.h * kB);
+      }
+    }
+
+    // 접히는 골 — 덮개 쪽은 어둡고 고정된 쪽은 빛이 살짝 걸린다. 펴지면 사라진다.
+    const fold = deg >= 90 ? Math.sin(angle) : 0;
+    if (fold && over) {
+      const cw = 0.09 * half;
+      const ch = (H / 2 - m) * depth;
+      const grad = over.createLinearGradient(hx - cw, 0, hx + cw, 0);
+      const at = (px: number) => clamp01((px - (hx - cw)) / (2 * cw));
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(at(hx - 1), `rgba(0,0,0,${(0.55 * fold).toFixed(3)})`);
+      grad.addColorStop(at(hx + 1), `rgba(255,255,255,${(0.14 * fold).toFixed(3)})`);
+      grad.addColorStop(at(hx + cw * 0.7), "rgba(255,255,255,0)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      over.fillStyle = grad;
+      over.fillRect(hx - cw, cy - ch, 2 * cw, 2 * ch);
     }
   };
 
