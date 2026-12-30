@@ -32,17 +32,15 @@ import {
   LANDSCAPE_EVENT,
   setBarColor,
 } from "./deviceRotate";
-import {
-  requestStorageMode,
-  useStorageMode,
-  type StorageMode,
-} from "./storageMode";
+import { requestStorageMode } from "./storageMode";
 import {
   VARIANT_EVENT,
   readVariant,
   requestVariant,
   variantFromPath,
+  SHOW_ASIS_VARIANT,
   VARIANT_LABEL,
+  VISIBLE_VARIANTS,
   type VariantKey,
 } from "./variantRoute";
 
@@ -52,27 +50,23 @@ import {
 // 모바일/터치에선 CSS(.desktop-variant-nav)로 숨긴다.
 // 순서·라벨은 사용자가 정한다(2026-08-11: A안 → 'A-2안', 자리는 두 번째).
 // 주소는 /a1 · /a2 · /b. 옛 /a 링크는 기본인 A-1안으로 간다(variantRoute).
-const VARIANTS: { key: VariantKey; icon: string }[] = [
+// 실제로 내놓는 건 VISIBLE_VARIANTS 에 든 안뿐이다.
+const ALL_VARIANTS: { key: VariantKey; icon: string }[] = [
   { key: "a1", icon: "A-1" },
   { key: "a2", icon: "A-2" },
   { key: "a3", icon: "A-3" },
   { key: "a4", icon: "A-4" },
   { key: "a4m01", icon: "A-4(수정01)" },
 ];
+const VARIANTS = ALL_VARIANTS.filter((v) => VISIBLE_VARIANTS.includes(v.key));
+// 좌측 패널에 '화면 시안' 그룹을 둘지 — 고를 게 둘은 돼야 목록이 의미가 있다.
+const VARIANT_GROUP = SHOW_ASIS_VARIANT || VARIANTS.length > 1;
 
 // 해상도 프리셋(DEVICES)은 devicePresets.ts 에 있다 — 좌측 패널뿐 아니라 비교
 // 자리의 해상도 드롭다운도 같은 목록을 쓴다.
 
-// 저장 방식 세그먼트. token 은 접힘(64px) 레일에 들어갈 짧은 이름 —
-// 두 칸을 세로로 쌓아도 글자가 들어갈 폭이 30px 남짓이라 '클라우드'(네 글자)도
-// 'CLOUD'(다섯 자)도 잘린다. 세 글자로 맞춘다(뜻은 title 툴팁이 받는다).
-const STORAGE_MODES: { key: StorageMode; token: string; label: string }[] = [
-  { key: "nvr", token: "NVR", label: "NVR" },
-  { key: "cloud", token: "CLD", label: "클라우드" },
-];
-
-// 비교하기 왼쪽에 놓을 수 있는 것들 — As Is(현행 앱) + 네 안.
-const COMPARE_TARGETS: CompareTarget[] = ["asis", "a1", "a2", "a3", "a4", "a4m01"];
+// 비교하기 왼쪽에 놓을 수 있는 것들 — As Is(현행 앱) + 내놓은 안.
+const COMPARE_TARGETS: CompareTarget[] = ["asis", ...VISIBLE_VARIANTS];
 // 나란히 놓을 기기 대수(오른쪽 시안 포함). 2 = 왼쪽 한 대 … 4 = 왼쪽 세 대.
 type CompareCount = 2 | 3 | 4;
 const COMPARE_COUNTS: { n: CompareCount; token: string; label: string }[] = [
@@ -83,7 +77,7 @@ const COMPARE_COUNTS: { n: CompareCount; token: string; label: string }[] = [
 
 // 접고 펼 수 있는 그룹 — 제목 한 줄이 그 아래 묶음 전체를 여닫는다.
 // '해상도'는 목록과 직접 입력(커스텀 px)이 한 묶음이다.
-type GroupKey = "storage" | "variant" | "device";
+type GroupKey = "variant" | "device";
 
 // 가로:세로 비율. 이름 없는 제너릭 폭 라벨에 "360px(6:13)"처럼 붙인다.
 // 흔한 비율에 아주 가까우면(≤0.8%) 그 예쁜 비율을 쓰고(620×780→4:5 등),
@@ -147,10 +141,9 @@ export default function DesktopVariantNav() {
   // 안 보였다 — 안 쓰는 그룹을 접어 자리를 비운다(사용자 요청 2026-10-02).
   // 접힘(64px) 레일에서는 무시한다: 거기선 그룹 제목이 1px 로 눌려 있어
   // 다시 펼 손잡이가 없는데, 접힌 채로 들어가면 아이콘까지 사라져 길이 막힌다.
-  // 시작은 셋 다 접힌 상태다(사용자 지정 2026-10-02) — 열고 들어오면 제목
-  // 세 줄과 하단 액션만 보이고, 필요한 그룹만 펴서 쓴다.
+  // 시작은 전부 접힌 상태다(사용자 지정 2026-10-02) — 열고 들어오면 제목
+  // 줄과 하단 액션만 보이고, 필요한 그룹만 펴서 쓴다.
   const [folded, setFolded] = useState<Record<GroupKey, boolean>>({
-    storage: true,
     variant: true,
     device: true,
   });
@@ -183,8 +176,6 @@ export default function DesktopVariantNav() {
   const size1 = useCompareSize(1);
   const size2 = useCompareSize(2);
   const size3 = useCompareSize(3);
-  // 저장 방식(NVR / 클라우드). 값은 문서 루트에 실려 안들이 구독한다.
-  const storage = useStorageMode();
 
   // 오른쪽(시안) 캡션 — 비교 대상이 As Is 면 예전처럼 'To Be', 시안끼리 비교하면
   // 어느 안인지 적는다(왼쪽 캡션과 짝이 맞아야 어느 쪽이 뭔지 읽힌다).
@@ -226,6 +217,8 @@ export default function DesktopVariantNav() {
   }, [actualSize]);
 
   // ?compare=1 이면 처음부터 비교 모드로 연다(platform·chrome 과 같은 방식).
+  // 저장 방식은 이 쿼리로만 고른다 — 좌측 패널의 NVR/클라우드 스위치는 지웠다
+  // (사용자 지정 2026-12-30). 안 주면 기본값(NVR).
   // ?storage=cloud 면 클라우드로 시작한다 — 좌측 패널은 데스크톱 전용이라
   // 폰으로 미리보기를 열어 볼 땐 쿼리가 유일한 진입점이다.
   // ?thumbs= 는 저장 방식으로 합쳐지기 전의 옛 이름이다(이미 돌아다니는 링크가
@@ -532,17 +525,19 @@ export default function DesktopVariantNav() {
           안 잘린다. */}
       {/* 시안 칩 — 오른쪽(지금 보고 있는 안) 기기 위. */}
       <div className="device-preset-chips dpc-right">
-        <button
-          type="button"
-          className="dpc-chip"
-          data-active={asisOnly}
-          onClick={() => {
-            setAsisOnly(true);
-            setCompare(false);
-          }}
-        >
-          As Is
-        </button>
+        {SHOW_ASIS_VARIANT && (
+          <button
+            type="button"
+            className="dpc-chip"
+            data-active={asisOnly}
+            onClick={() => {
+              setAsisOnly(true);
+              setCompare(false);
+            }}
+          >
+            As Is
+          </button>
+        )}
         {VARIANTS.map((v) => (
           <button
             key={v.key}
@@ -608,111 +603,75 @@ export default function DesktopVariantNav() {
         <span className="dvn-label">메뉴</span>
       </button>
 
-      {/* 저장 방식 — 영상이 NVR(로컬 녹화기)에 있느냐 클라우드에 있느냐.
-          '화면 시안'보다 위다: 어느 안을 볼지보다 먼저 정하는 전제라서. */}
-      <button
-        type="button"
-        className="dvn-group-title dvn-label"
-        aria-expanded={!folded.storage}
-        title={folded.storage ? "저장 방식 펼치기" : "저장 방식 접기"}
-        onClick={() => toggleGroup("storage")}
-      >
-        저장 방식
-        <span className="dvn-fold" data-folded={folded.storage} aria-hidden>
-          <svg viewBox="0 0 16 16" width="16" height="16">
-            <path
-              d="M4 6.5 L8 10.5 L12 6.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </span>
-      </button>
-      {groupOpen("storage") && (
-        <div className="dvn-seg" role="group" aria-label="저장 방식">
-          {STORAGE_MODES.map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              className="dvn-seg-btn"
-              data-active={storage === m.key}
-              aria-pressed={storage === m.key}
-              title={m.label}
-              onClick={() => requestStorageMode(m.key)}
-            >
-              <span className="dvn-icon" aria-hidden>
-                {m.token}
-              </span>
-              <span className="dvn-label">{m.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <button
-        type="button"
-        className="dvn-group-title dvn-label"
-        aria-expanded={!folded.variant}
-        title={folded.variant ? "화면 시안 펼치기" : "화면 시안 접기"}
-        onClick={() => toggleGroup("variant")}
-      >
-        화면 시안
-        <span className="dvn-fold" data-folded={folded.variant} aria-hidden>
-          <svg viewBox="0 0 16 16" width="16" height="16">
-            <path
-              d="M4 6.5 L8 10.5 L12 6.5"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </span>
-      </button>
-      {groupOpen("variant") && (
-        <ul className="dvn-list">
-          {/* As Is — 현행 앱 재현. 고르면 시안 대신 이것만 뜬다(비교하기와 다름). */}
-          <li>
-            <button
-              type="button"
-              data-active={asisOnly}
-              title="As Is (현행 앱)"
-              onClick={() => {
-                setAsisOnly(true);
-                setCompare(false);
-              }}
-            >
-              <span className="dvn-icon" aria-hidden>
-                현행
-              </span>
-              <span className="dvn-label">As Is</span>
-            </button>
-          </li>
-          {VARIANTS.map((v) => (
-            <li key={v.key}>
-              <button
-                type="button"
-                data-active={!asisOnly && variant === v.key}
-                title={VARIANT_LABEL[v.key]}
-                // URL 을 안 건드리고 안만 갈아끼운다 — 안 화면의 시안 목록 시트와
-                // 같은 경로다(variantRoute.ts). platform·chrome 쿼리도 그대로 남는다.
-                onClick={() => {
-                  setAsisOnly(false);
-                  requestVariant(v.key);
-                }}
-              >
-                <span className="dvn-icon" aria-hidden>
-                  {v.icon}
-                </span>
-                <span className="dvn-label">{VARIANT_LABEL[v.key]}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+      {/* 화면 시안 — 고를 게 하나뿐이면 그룹째 안 띄운다(사용자 지정 2026-12-30).
+          VISIBLE_VARIANTS 에 안을 되돌리면 저절로 다시 나온다. */}
+      {VARIANT_GROUP && (
+        <>
+          <button
+            type="button"
+            className="dvn-group-title dvn-label"
+            aria-expanded={!folded.variant}
+            title={folded.variant ? "화면 시안 펼치기" : "화면 시안 접기"}
+            onClick={() => toggleGroup("variant")}
+          >
+            화면 시안
+            <span className="dvn-fold" data-folded={folded.variant} aria-hidden>
+              <svg viewBox="0 0 16 16" width="16" height="16">
+                <path
+                  d="M4 6.5 L8 10.5 L12 6.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          </button>
+          {groupOpen("variant") && (
+            <ul className="dvn-list">
+              {/* As Is — 현행 앱 재현. 고르면 시안 대신 이것만 뜬다(비교하기와 다름). */}
+              {SHOW_ASIS_VARIANT && (
+                <li>
+                  <button
+                    type="button"
+                    data-active={asisOnly}
+                    title="As Is (현행 앱)"
+                    onClick={() => {
+                      setAsisOnly(true);
+                      setCompare(false);
+                    }}
+                  >
+                    <span className="dvn-icon" aria-hidden>
+                      현행
+                    </span>
+                    <span className="dvn-label">As Is</span>
+                  </button>
+                </li>
+              )}
+              {VARIANTS.map((v) => (
+                <li key={v.key}>
+                  <button
+                    type="button"
+                    data-active={!asisOnly && variant === v.key}
+                    title={VARIANT_LABEL[v.key]}
+                    // URL 을 안 건드리고 안만 갈아끼운다 — 안 화면의 시안 목록 시트와
+                    // 같은 경로다(variantRoute.ts). platform·chrome 쿼리도 그대로 남는다.
+                    onClick={() => {
+                      setAsisOnly(false);
+                      requestVariant(v.key);
+                    }}
+                  >
+                    <span className="dvn-icon" aria-hidden>
+                      {v.icon}
+                    </span>
+                    <span className="dvn-label">{VARIANT_LABEL[v.key]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
 
       <button
