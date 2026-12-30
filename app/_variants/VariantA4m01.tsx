@@ -56,6 +56,7 @@ import { AUTO_HIDE_MS, useAutoHide } from "../components/useAutoHide";
 import { useDimSync } from "../components/dimSync";
 import AndroidNav from "../components/AndroidNav";
 import SideRail, {
+  headerTopGap,
   sideRailFrame,
   sideRailColumn,
   useSideRail,
@@ -4356,11 +4357,12 @@ function AppHeader({
   setMode: (m: "live" | "recording") => void;
   chromeVisible: boolean;
 }) {
+  const sideRail = useSideRail();
   return (
     // 시스템 바를 끄는 몰입 모드에선 헤더 위 16px 여백도 함께 제거해 위로 붙인다.
     <header
       className="flex flex-none items-center px-5"
-      style={{ height: "56px", marginTop: chromeVisible ? "16px" : "0px" }}
+      style={{ height: "56px", marginTop: headerTopGap(sideRail, chromeVisible) }}
     >
       <div className="flex w-full items-center justify-between">
         {/* 장소명 + 지점명을 한 버튼으로 묶는다 — 첫 줄만 버튼이면 아래

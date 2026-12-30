@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { BASE } from "../basePath";
 import AndroidNav from "../components/AndroidNav";
 import SideRail, {
+  headerTopGap,
   readSideRail,
   sideRailFrame,
   sideRailColumn,
@@ -676,7 +677,7 @@ export function Inner({
             className="flex items-center justify-between"
             style={{
               // 영상 헤더와 동일하게 chrome(가짜 상태바) 시 16px 내려 정렬.
-              marginTop: chromeVisible ? "16px" : "0px",
+              marginTop: headerTopGap(sideRail, chromeVisible),
               // 홍길동 텍스트 top 을 영상 "8층 사무실" 텍스트 top(≈12)에 맞춘다.
               paddingTop: "8px",
               paddingBottom: "12px",
