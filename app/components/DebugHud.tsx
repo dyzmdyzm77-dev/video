@@ -93,7 +93,7 @@ export default function DebugHud() {
         `imm=${root.dataset.immersive ?? "-"} land=${root.dataset.landscape ?? "-"} bleed=${root.dataset.videoBleed ?? "-"}`,
         `inner=${window.innerWidth}×${window.innerHeight} scr=${window.screen.width}×${window.screen.height}`,
         `dpr=${window.devicePixelRatio} insetTop=${insetTop} fs=${!!document.fullscreenElement}`,
-        `insets(t r b l)=${insets} landscape=${window.matchMedia("(orientation: landscape)").matches}`,
+        `insets(t r b l)=${insets} landscape=${window.matchMedia("(orientation: landscape)").matches} fsApi=${typeof document.documentElement.requestFullscreen}`,
         `frame=${r(frame)} pad=${fcs?.padding ?? "-"}`,
         `videoArea=${r(area)}`,
         `dimRow=${r(dimRow)}`,

@@ -77,7 +77,9 @@ const NONE: SideRailState = {
 //   · 띠가 웹 바깥 + 세로로 길다(접힘 382 · 펼침 세로) — 옆에 칸을 낼 폭이 없어 하단 탭.
 //   · env(right) 가 띠 폭으로 들어온다 — iOS 가 웹을 띠 밑까지 깔아 주는 경우(지금은
 //     없다, 나중 버전 대비). 띠 안에 세운다. 목업과 같아진다.
-//   · 폭 951 이 다 들어오는데 env 가 0 이다 — 오른쪽 84 를 우리가 비운다(에뮬레이터).
+//   · 창이 화면 전체(951 · 접힘 466 · 접힘 가로 678)로 들어오는데 env 가 0 이다 —
+//     전체화면이다(DuoFullscreen 이 늘 켠다). 띠가 없으니 오른쪽 84 를 우리가 비워
+//     목업처럼 세운다. 시계·와이파이는 안 그린다.
 // 화면 크기는 펼쳐도 466 으로 남는다는 보고가 있어, 접힘/펼침은 창 크기로 가른다.
 const near = (v: number, t: number) => Math.abs(v - t) <= 8;
 
@@ -124,7 +126,14 @@ function readRealRail(): SideRailState {
   // 가로인가 — 창 크기와 미디어쿼리 둘 중 하나라도 가로면 가로다. 홈 화면 앱은 뜬 직후
   // 창 크기가 잠깐 세로 값으로 들어올 수 있다.
   const wide = w > h || window.matchMedia("(orientation: landscape)").matches;
-  if (wide && near(w, 951)) return { ...base, rail: true };
+  // 창이 화면 전체로 들어왔다(전체화면 — DuoFullscreen). iOS 가 뗀 띠가 없으니 목업처럼
+  // 오른쪽 84 를 우리가 비워 탭을 세운다. 접힘은 늘, 펼침은 가로일 때만이다.
+  // 화면 크기 보고는 펼쳐도 466×678 이라 못 쓰고, 알려진 폭으로 가른다.
+  const foldTall = near(w, 466) && h > w;
+  const foldWide = near(w, 678) && w > h && h < 560;
+  if ((wide && near(w, 951)) || foldTall || foldWide) {
+    return { ...base, rail: true, camera: foldTall ? "rail" : foldWide ? "content" : null };
+  }
   if (wide) {
     return {
       ...base,
