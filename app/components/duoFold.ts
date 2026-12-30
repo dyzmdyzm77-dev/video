@@ -32,6 +32,9 @@ const BLUR_BASE = 0.5;
 const MIN_LIGHT = 0.1;
 /** 시점 거리 — 반쪽 폭의 배수. 작을수록 원근이 세다. */
 const EYE = 6;
+/** 몸체(티타늄 테) 색 — globals.css 의 Duo 목업 색과 같아야 처음·끝이 안 튄다. */
+const FRAME_RGB = [227, 217, 200];
+const FRAME = `rgb(${FRAME_RGB.join(",")})`;
 /** 반쪽 하나의 두께(mm). 애플이 공개한 3D 모델에서 바깥 화면 면과 힌지 축 사이가
  *  5.5mm 다. */
 const THICK_MM = 5.5;
@@ -318,9 +321,9 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
 
   // 바닥 그림자 — 몸체 윤곽을 그대로 따라간다(목업의 box-shadow 0 20px 60px 와 같은 세기).
   const shadow = div(stage, "inset:0;filter:drop-shadow(0 20px 30px rgba(0,0,0,.25))");
-  const shadowRear = div(shadow, "inset:0;background:#2a2a2a");
-  const shadowCover = div(shadow, "inset:0;background:#2a2a2a");
-  const rearBody = div(stage, "inset:0;background:#2a2a2a");
+  const shadowRear = div(shadow, `inset:0;background:${FRAME}`);
+  const shadowCover = div(shadow, `inset:0;background:${FRAME}`);
+  const rearBody = div(stage, `inset:0;background:${FRAME}`);
   const rearFace = div(stage, "inset:0;background:#000");
   const rearSlot = div(stage, "inset:0");
   // 덮개가 고정된 반쪽 위에 드리우는 그림자.
@@ -415,10 +418,10 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
     const lo = Math.min(edgeIn, edgeOut);
     const hi = Math.max(edgeIn, edgeOut, lo + 0.5);
     coverSide.style.clipPath = side;
-    coverSide.style.background = `linear-gradient(to right,#141414 ${lo.toFixed(1)}px,#77777a ${lerp(lo, hi, 0.4).toFixed(1)}px,#3a3a3c ${lerp(lo, hi, 0.7).toFixed(1)}px,#161616 ${hi.toFixed(1)}px)`;
+    coverSide.style.background = `linear-gradient(to right,#8a8273 ${lo.toFixed(1)}px,#fdfaf3 ${lerp(lo, hi, 0.38).toFixed(1)}px,#d2c8b6 ${lerp(lo, hi, 0.7).toFixed(1)}px,#7c7466 ${hi.toFixed(1)}px)`;
     // 테두리는 기울수록 빛을 받아 조금 밝아진다.
-    const tone = Math.round(42 + 18 * Math.sin(angle));
-    coverBody.style.background = `rgb(${tone},${tone},${tone + 1})`;
+    const glow = 0.45 * Math.sin(angle);
+    coverBody.style.background = `rgb(${FRAME_RGB.map((c) => Math.round(lerp(c, 255, glow))).join(",")})`;
     coverBody.style.clipPath = poly(project(body, angle, front));
     coverFace.style.clipPath = poly(project(face, angle, front));
 
