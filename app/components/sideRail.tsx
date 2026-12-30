@@ -81,14 +81,27 @@ const NONE: SideRailState = {
 // 화면 크기는 펼쳐도 466 으로 남는다는 보고가 있어, 접힘/펼침은 창 크기로 가른다.
 const near = (v: number, t: number) => Math.abs(v - t) <= 8;
 
-function isRealDuo(): boolean {
+// 한 번 Duo 로 판정되면 이 기기에선 계속 Duo 다. 화면 크기 보고가 자세(접힘·펼침)에
+// 따라 달라질 수 있어, 그때마다 다시 판정하면 어떤 자세에선 Duo 가 아닌 걸로 떨어진다.
+const DUO_KEY = "s1-real-duo";
+
+export function isRealDuo(): boolean {
   const ua = navigator.userAgent;
   const ios =
     /iphone/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
   if (!ios) return false;
+  try {
+    if (window.localStorage.getItem(DUO_KEY) === "1") return true;
+  } catch {}
   const a = Math.min(window.screen.width, window.screen.height);
   const b = Math.max(window.screen.width, window.screen.height);
-  return (near(a, 466) && near(b, 678)) || (near(a, 669) && near(b, 951));
+  const duo = (near(a, 466) && near(b, 678)) || (near(a, 669) && near(b, 951));
+  if (duo) {
+    try {
+      window.localStorage.setItem(DUO_KEY, "1");
+    } catch {}
+  }
+  return duo;
 }
 
 function readInsetRight(): number {
@@ -108,8 +121,11 @@ function readRealRail(): SideRailState {
   const base = { ...NONE, duo: true, real: true, compact: h < 500 };
   const inset = readInsetRight();
   if (inset >= 60) return { ...base, rail: true, strip: true, width: inset };
-  if (w > h && near(w, 951)) return { ...base, rail: true };
-  if (w > h) {
+  // 가로인가 — 창 크기와 미디어쿼리 둘 중 하나라도 가로면 가로다. 홈 화면 앱은 뜬 직후
+  // 창 크기가 잠깐 세로 값으로 들어올 수 있다.
+  const wide = w > h || window.matchMedia("(orientation: landscape)").matches;
+  if (wide && near(w, 951)) return { ...base, rail: true };
+  if (wide) {
     return {
       ...base,
       rail: true,

@@ -62,6 +62,9 @@ export default function DebugHud() {
         "position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);";
       document.body.appendChild(probe);
       const insetTop = probe.getBoundingClientRect().height;
+      probe.style.cssText =
+        "position:fixed;top:0;left:0;width:0;height:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);";
+      const insets = getComputedStyle(probe).padding;
       probe.remove();
 
       const themes = [
@@ -90,6 +93,7 @@ export default function DebugHud() {
         `imm=${root.dataset.immersive ?? "-"} land=${root.dataset.landscape ?? "-"} bleed=${root.dataset.videoBleed ?? "-"}`,
         `inner=${window.innerWidth}×${window.innerHeight} scr=${window.screen.width}×${window.screen.height}`,
         `dpr=${window.devicePixelRatio} insetTop=${insetTop} fs=${!!document.fullscreenElement}`,
+        `insets(t r b l)=${insets} landscape=${window.matchMedia("(orientation: landscape)").matches}`,
         `frame=${r(frame)} pad=${fcs?.padding ?? "-"}`,
         `videoArea=${r(area)}`,
         `dimRow=${r(dimRow)}`,

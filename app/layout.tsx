@@ -7,6 +7,7 @@ import DeviceResizer from "./components/DeviceResizer";
 import AsIsPanel from "./components/AsIsPanel";
 import DebugHud from "./components/DebugHud";
 import StatusInset from "./components/StatusInset";
+import ViewportWatch from "./components/ViewportWatch";
 
 export const metadata: Metadata = {
   title: "에스원 CCTV",
@@ -74,6 +75,8 @@ export default function RootLayout({
         <DesktopVariantNav />
         {/* 세로에서 잰 상태바 높이를 --status-h 로 내보낸다(가로에서 그만큼 비운다). */}
         <StatusInset />
+        {/* 실기기에서 접고 펼 때 화면 크기 변화를 놓치지 않게 지켜본다. */}
+        <ViewportWatch />
         {/* 임시 진단용. 주소에 ?debug=1 을 붙였을 때만 뜬다. 확인 끝나면 지운다. */}
         <DebugHud />
       </body>
