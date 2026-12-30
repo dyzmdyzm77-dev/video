@@ -61,6 +61,8 @@ import {
   MOTION_MIN_H,
   SIDE_PANEL_RATIO,
   SIDE_PANEL_W,
+  SIDE_TIMELINE_LABEL_X,
+  SIDE_TIMELINE_TRACK_X,
   THUMB_MAX_H,
   THUMB_MIN_H,
   autoGridCount,
@@ -1897,7 +1899,11 @@ function ExpandedView({
       {/* 녹화 모드 하단 탭: 카메라 목록 / 움직임 감지 — 플레이어 버튼(5개) 아래. */}
       {mode === "recording" && (
         <>
-          <div className="flex items-center px-5" style={{ gap: "20px" }}>
+          {/* 오른쪽 패널에선 좌우 16 — 아래 목록 타일과 같은 선이다. */}
+          <div
+            className={`flex items-center ${sidePanel ? "px-4" : "px-5"}`}
+            style={{ gap: "20px" }}
+          >
             {([
               { key: "list", label: "카메라 목록" },
               { key: "motion", label: "움직임 감지" },
@@ -2040,6 +2046,7 @@ function ExpandedView({
           setPlaybackMs={setPlaybackMs}
           cameraSrc={cam.src}
           onScrubbingChange={onScrubbingChange}
+          inSidePanel
         />
       ) : (
         <div
@@ -2112,6 +2119,7 @@ function SideEventTimeline({
   setPlaybackMs,
   cameraSrc,
   onScrubbingChange,
+  inSidePanel = false,
 }: {
   playbackMs: number | null;
   setPlaybackMs: (
@@ -2119,7 +2127,11 @@ function SideEventTimeline({
   ) => void;
   cameraSrc: string;
   onScrubbingChange?: (s: boolean) => void;
+  /** 오른쪽 세로 패널 안인가 — 폭이 좁아 라벨과 선을 왼쪽으로 당긴다. */
+  inSidePanel?: boolean;
 }) {
+  const labelX = inSidePanel ? SIDE_TIMELINE_LABEL_X : 20;
+  const trackX = inSidePanel ? SIDE_TIMELINE_TRACK_X : 100;
   const containerRef = useRef<HTMLDivElement>(null);
   // 썸네일을 못 뽑는 기기 사양이면 카드에 시각+타이틀만 남긴다(eventThumbs.ts).
   const eventThumbs = useEventThumbs();
@@ -2486,7 +2498,7 @@ function SideEventTimeline({
         <div
           className="pointer-events-none absolute rounded-full"
           style={{
-            left: "100px",
+            left: `${trackX}px`,
             top: `${-totalSpanSec * pxPerSec}px`,
             height: `${totalSpanSec * 2 * pxPerSec + totalGap}px`,
             width: "6px",
@@ -2503,7 +2515,7 @@ function SideEventTimeline({
               key={`L${secOffset}`}
               className="pointer-events-none absolute leading-none"
               style={{
-                left: "20px",
+                left: `${labelX}px`,
                 top: `${y}px`,
                 transformOrigin: "left center",
                 transform: "translateY(-50%)",
@@ -2528,7 +2540,7 @@ function SideEventTimeline({
               key={`BD${cluster.key}`}
               className="pointer-events-none absolute rounded-full"
               style={{
-                left: "100px",
+                left: `${trackX}px`,
                 top: `${cy - h / 2}px`,
                 width: "6px",
                 height: `${h}px`,
@@ -2553,7 +2565,7 @@ function SideEventTimeline({
               data-time-y={yOf(occ.secOffset)}
               className="absolute flex items-center"
               style={{
-                left: "100px",
+                left: `${trackX}px`,
                 top: `${y}px`,
                 transform: "translateY(-50%)",
                 gap: "12px",
@@ -2618,7 +2630,7 @@ function SideEventTimeline({
           suppressHydrationWarning
           className="whitespace-nowrap leading-none"
           style={{
-            paddingLeft: "20px",
+            paddingLeft: `${labelX}px`,
             paddingRight: "4px",
             paddingTop: "5px",
             paddingBottom: "5px",
@@ -2637,7 +2649,7 @@ function SideEventTimeline({
           style={{
             height: "2px",
             backgroundColor: "#1D6CEB",
-            marginRight: "20px",
+            marginRight: `${labelX}px`,
           }}
         />
       </div>

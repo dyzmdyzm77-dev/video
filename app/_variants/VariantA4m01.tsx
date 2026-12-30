@@ -82,6 +82,7 @@ import { useGridAreaRatio } from "../components/useGridLayout";
 import {
   MOTION_MIN_H,
   PANEL_BOTTOM_H,
+  SIDE_MOTION_THUMB_W,
   SIDE_PANEL_W,
   THUMB_MAX_H,
   THUMB_MIN_H,
@@ -3009,6 +3010,7 @@ function ExpandedView({
           cameraSrc={cam.src}
           // 이 패널의 카메라 목록은 좌우 16(px-4)이다.
           inset={16}
+          thumbW={SIDE_MOTION_THUMB_W}
         />
       ) : (
         <div
@@ -3095,6 +3097,7 @@ function MotionEventList({
   cameraSrc,
   wide = false,
   inset = 20,
+  thumbW = 96,
 }: {
   playbackMs: number | null;
   setPlaybackMs: (v: number | null) => void;
@@ -3107,6 +3110,8 @@ function MotionEventList({
    *  패널들은 16(px-4). 두 탭이 같은 자리에서 번갈아 보이므로 그림이 시작하는
    *  선이 어긋나면 탭을 옮길 때 눈에 걸린다. */
   inset?: number;
+  /** 세로 목록의 썸네일 폭(px). 좁은 오른쪽 패널만 줄여 쓴다. */
+  thumbW?: number;
 }) {
   const eventThumbs = useEventThumbs();
   const dragScroll = useDragScroll();
@@ -3444,7 +3449,11 @@ function MotionEventList({
             {eventThumbs && (
               <div
                 className="relative flex-none overflow-hidden bg-neutral-900"
-                style={{ width: "96px", aspectRatio: "16 / 9", borderRadius: "4px" }}
+                style={{
+                  width: `${thumbW}px`,
+                  aspectRatio: "16 / 9",
+                  borderRadius: "4px",
+                }}
               >
                 <FrozenImage
                   src={cameraSrc}
@@ -3463,10 +3472,17 @@ function MotionEventList({
                 // 날짜 시간 — 11 → 12 → 14(사용자 지정 2026-08-31). 위 유형 칩(10)보다
                 // 커서, 줄에서 먼저 읽히는 건 언제 찍힌 것인가가 된다.
                 // 칩과의 간격도 3 → 8(같은 날) — 글자가 커진 만큼 붙어 보였다.
-                className="whitespace-nowrap text-[14px] leading-none"
+                // 한 줄에 안 들어가면(오른쪽 패널 + 썸네일) 날짜와 시각 사이에서만 접힌다.
+                className="flex flex-wrap gap-x-[4px] gap-y-[4px] whitespace-nowrap text-[14px] leading-none"
                 style={{ color: "#8C8C8C" }}
               >
-                {formatEventStamp(r.ms)}
+                {formatEventStamp(r.ms)
+                  .split(" ")
+                  .map((t) => (
+                    <span key={t} suppressHydrationWarning>
+                      {t}
+                    </span>
+                  ))}
               </span>
             </div>
           </button>

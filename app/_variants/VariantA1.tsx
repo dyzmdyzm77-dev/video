@@ -68,6 +68,8 @@ import {
   MOTION_MIN_H,
   SIDE_PANEL_RATIO,
   SIDE_PANEL_W,
+  SIDE_TIMELINE_LABEL_X,
+  SIDE_TIMELINE_TRACK_X,
   PANEL_BOTTOM_RATIO,
   PANEL_BOTTOM_H,
   THUMB_MAX_H,
@@ -1905,7 +1907,11 @@ function ExpandedView({
       {/* 녹화 모드 하단 탭: 카메라 목록 / 움직임 감지 — 플레이어 버튼(5개) 아래. */}
       {mode === "recording" && (
         <>
-          <div className="flex items-center px-5" style={{ gap: "20px" }}>
+          {/* 오른쪽 패널에선 좌우 16 — 아래 목록 타일과 같은 선이다. */}
+          <div
+            className={`flex items-center ${sidePanel ? "px-4" : "px-5"}`}
+            style={{ gap: "20px" }}
+          >
             {([
               { key: "list", label: "카메라 목록" },
               { key: "motion", label: "움직임 감지" },
@@ -2048,6 +2054,7 @@ function ExpandedView({
           setPlaybackMs={setPlaybackMs}
           cameraSrc={cam.src}
           onScrubbingChange={onScrubbingChange}
+          inSidePanel
         />
       ) : (
         <div
@@ -2122,6 +2129,9 @@ function ExpandedView({
 //
 // 열면 영상을 밀고 옆에 선다(덮지 않는다). 닫기는 패널 안 X 버튼뿐이다
 // (사용자 결정) — 영상을 눌러 닫히면 영상 조작과 헷갈린다.
+/** 가로 확대 화면에서 오른쪽으로 나오는 메뉴 패널 폭(px). */
+const LANDSCAPE_PANEL_W = 220;
+
 /* 패널 바깥에 더 붙이던 여백(예전 LANDSCAPE_PANEL_EXTRA 44)은 없앴다 —
    A-3·A-4 와 같이 기기 끝에 붙는다(사용자 지정 2026-08-26). 패널 안쪽 여백은
    탭 줄·목록이 각자 16 으로 갖고 있다. */
@@ -2168,12 +2178,13 @@ function LandscapeSidePanel({
               borderTopRightRadius: "10px",
             }
           : {
-              // 폭은 1080+ 패널과 같은 SIDE_PANEL_W. 오른쪽에 더 붙이던 여백
+              // 폭은 220 — 1080+ 패널(SIDE_PANEL_W)과 달리 탭 줄에 닫기 버튼이 있어
+              // 그만큼 넓다. 오른쪽에 더 붙이던 여백
               // (LANDSCAPE_PANEL_EXTRA 44)은 뺐다 — 그만큼 패널이 딤 오른쪽
               // 버튼에서 멀어 보였다(사용자 지적 2026-08-26: "A-1은 오른쪽
               // 패널이랑 딤 오른쪽 버튼이 멀어 보이니 A-3 과 동일하게").
               // 이제 A-3·A-4 처럼 기기 오른쪽 끝에 붙고 안쪽 여백 16 만 남는다.
-              width: `${SIDE_PANEL_W}px`,
+              width: `${LANDSCAPE_PANEL_W}px`,
               borderLeft: "1px solid #EBEBEB",
               // 왼쪽 위·아래만 둥글게 — 영상 쪽에서 흰 판이 밀고 들어오는 모양이라
               // 바텀시트 윗변과 같은 결이다(사용자 지정). 오른쪽은 기기 모서리에
@@ -2312,6 +2323,7 @@ function SideEventTimeline({
   setPlaybackMs,
   cameraSrc,
   onScrubbingChange,
+  inSidePanel = false,
 }: {
   playbackMs: number | null;
   setPlaybackMs: (
@@ -2319,7 +2331,11 @@ function SideEventTimeline({
   ) => void;
   cameraSrc: string;
   onScrubbingChange?: (s: boolean) => void;
+  /** 오른쪽 세로 패널 안인가 — 폭이 좁아 라벨과 선을 왼쪽으로 당긴다. */
+  inSidePanel?: boolean;
 }) {
+  const labelX = inSidePanel ? SIDE_TIMELINE_LABEL_X : 20;
+  const trackX = inSidePanel ? SIDE_TIMELINE_TRACK_X : 100;
   const containerRef = useRef<HTMLDivElement>(null);
   // 썸네일을 못 뽑는 기기 사양이면 카드에 시각+타이틀만 남긴다(eventThumbs.ts).
   const eventThumbs = useEventThumbs();
@@ -2688,7 +2704,7 @@ function SideEventTimeline({
         <div
           className="pointer-events-none absolute rounded-full"
           style={{
-            left: "100px",
+            left: `${trackX}px`,
             top: `${-totalSpanSec * pxPerSec}px`,
             height: `${totalSpanSec * 2 * pxPerSec + totalGap}px`,
             width: "6px",
@@ -2705,7 +2721,7 @@ function SideEventTimeline({
               key={`L${secOffset}`}
               className="pointer-events-none absolute leading-none"
               style={{
-                left: "20px",
+                left: `${labelX}px`,
                 top: `${y}px`,
                 transformOrigin: "left center",
                 transform: "translateY(-50%)",
@@ -2730,7 +2746,7 @@ function SideEventTimeline({
               key={`BD${cluster.key}`}
               className="pointer-events-none absolute rounded-full"
               style={{
-                left: "100px",
+                left: `${trackX}px`,
                 top: `${cy - h / 2}px`,
                 width: "6px",
                 height: `${h}px`,
@@ -2755,7 +2771,7 @@ function SideEventTimeline({
               data-time-y={yOf(occ.secOffset)}
               className="absolute flex items-center"
               style={{
-                left: "100px",
+                left: `${trackX}px`,
                 top: `${y}px`,
                 transform: "translateY(-50%)",
                 gap: "12px",
@@ -2820,7 +2836,7 @@ function SideEventTimeline({
           suppressHydrationWarning
           className="whitespace-nowrap leading-none"
           style={{
-            paddingLeft: "20px",
+            paddingLeft: `${labelX}px`,
             paddingRight: "4px",
             paddingTop: "5px",
             paddingBottom: "5px",
@@ -2839,7 +2855,7 @@ function SideEventTimeline({
           style={{
             height: "2px",
             backgroundColor: "#1D6CEB",
-            marginRight: "20px",
+            marginRight: `${labelX}px`,
           }}
         />
       </div>

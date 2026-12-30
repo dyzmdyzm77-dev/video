@@ -79,6 +79,7 @@ import {
   MOTION_MIN_H,
   PANEL_BOTTOM_H,
   SIDE_PANEL_RATIO,
+  SIDE_MOTION_THUMB_W,
   SIDE_PANEL_W,
   THUMB_MAX_H,
   THUMB_MIN_H,
@@ -1402,10 +1403,18 @@ export default function VariantA4({
       {/* 하단 탭바 — 라이브·녹화 모드 모두에서 표시. Duo 레일이면 컬럼 밖 흰 칸에 서고,
           아래엔 홈 인디케이터 자리만 남는다. */}
       {sideRail.rail ? (
-        <div
-          className="mt-auto w-full flex-none"
-          style={{ height: `${SIDE_RAIL_BOTTOM}px` }}
-        />
+        // 오른쪽 세로 패널이 나온 단일 화면은 이 자리를 안 비운다 — 패널과 구분선이
+        // 바닥까지 가야 해서 ExpandedView 가 자기 안에서 처리한다.
+        !(
+          expandedIndex !== null &&
+          !cloudEventScreen &&
+          rawRatio >= SIDE_PANEL_RATIO
+        ) && (
+          <div
+            className="mt-auto w-full flex-none"
+            style={{ height: `${SIDE_RAIL_BOTTOM}px` }}
+          />
+        )
       ) : (
       <nav
         className="mx-auto mt-auto w-full border-t border-[#EBEBEB] bg-white"
@@ -1941,6 +1950,11 @@ function ExpandedView({
   // 그런 화면은 영상이 세로에 갇혀 있어서 하단 스트립이 영상 폭을 크게 깎는다 —
   // 근거와 실측은 layoutRules.ts 의 SIDE_PANEL_RATIO 주석 참고.
   const sidePanel = useDeviceRatio() >= SIDE_PANEL_RATIO;
+  // 하단 탭바가 없는 Duo 레일에선 화면 아래 홈 인디케이터 자리(34)가 남는다. 패널이
+  // 나오면 왼쪽 컬럼만 그만큼 비우고, 패널은 구분선·목록 모두 바닥까지 채운다. 34 는
+  // 스크롤 안쪽 여백으로 줘서 끝까지 내리면 마지막 줄이 인디케이터 위로 올라온다
+  // (사용자 지정 2026-12-31: "구분선 … 쭉 채워주고, 카메라 목록도 … 그것도 채워줘").
+  const panelBottomGap = useSideRail().rail ? SIDE_RAIL_BOTTOM : 0;
   // 레이아웃 기준은 app/components/layoutRules.ts 참고 — 단일 영상은 폭과 무관하게
   // 항상 16:9, 목록 방향은 안들이 공유하는 useListLayout 이 정한다.
   //
@@ -2898,11 +2912,14 @@ function ExpandedView({
           cameraSrc={cam.src}
           // 이 패널의 카메라 목록은 좌우 16(px-4)이다.
           inset={16}
+          thumbW={SIDE_MOTION_THUMB_W}
+          bottomGap={panelBottomGap}
         />
       ) : (
         <div
           ref={listScrollRef}
           className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{ paddingBottom: `${12 + panelBottomGap}px` }}
           {...dragScroll}
         >
           {CAMERAS.map((c, i) =>
@@ -2925,7 +2942,10 @@ function ExpandedView({
         // 1080+ : 왼쪽 컬럼(영상 + 날짜 + 플레이어) | 오른쪽 세로 패널(탭 + 본문,
         // A-2 그대로)
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
+            style={{ paddingBottom: `${panelBottomGap}px` }}
+          >
             {videoBlock}
             {/* 세로 화면과 같은 순서 — 영상 → 5버튼 → 날짜 → 시간바.
                 패널이 나와도 재생 위치를 잡을 게 있어야 하는 건 그대로. */}
@@ -2984,6 +3004,8 @@ function MotionEventList({
   cameraSrc,
   wide = false,
   inset = 20,
+  thumbW = 96,
+  bottomGap = 0,
 }: {
   playbackMs: number | null;
   setPlaybackMs: (v: number | null) => void;
@@ -2996,6 +3018,10 @@ function MotionEventList({
    *  패널들은 16(px-4). 두 탭이 같은 자리에서 번갈아 보이므로 그림이 시작하는
    *  선이 어긋나면 탭을 옮길 때 눈에 걸린다. */
   inset?: number;
+  /** 세로 목록의 썸네일 폭(px). 좁은 오른쪽 패널만 줄여 쓴다. */
+  thumbW?: number;
+  /** 세로 목록 끝에 더 두는 스크롤 안쪽 여백(px) — 바닥까지 닿는 패널용. */
+  bottomGap?: number;
 }) {
   const eventThumbs = useEventThumbs();
   const dragScroll = useDragScroll();
@@ -3160,6 +3186,7 @@ function MotionEventList({
   return (
     <div
       ref={scrollRef}
+      style={wide ? undefined : { paddingBottom: `${bottomGap}px` }}
       className={
         wide
           ? // 가로 한 줄 — 카드를 옆으로 나열하고 가로 스크롤. 좌우 여백(px-5)은
@@ -3333,7 +3360,11 @@ function MotionEventList({
             {eventThumbs && (
               <div
                 className="relative flex-none overflow-hidden bg-neutral-900"
-                style={{ width: "96px", aspectRatio: "16 / 9", borderRadius: "4px" }}
+                style={{
+                  width: `${thumbW}px`,
+                  aspectRatio: "16 / 9",
+                  borderRadius: "4px",
+                }}
               >
                 <FrozenImage
                   src={cameraSrc}
@@ -3352,10 +3383,17 @@ function MotionEventList({
                 // 날짜 시간 — 11 → 12 → 14(사용자 지정 2026-08-31). 위 유형 칩(10)보다
                 // 커서, 줄에서 먼저 읽히는 건 언제 찍힌 것인가가 된다.
                 // 칩과의 간격도 3 → 8(같은 날) — 글자가 커진 만큼 붙어 보였다.
-                className="whitespace-nowrap text-[14px] leading-none"
+                // 한 줄에 안 들어가면(오른쪽 패널 + 썸네일) 날짜와 시각 사이에서만 접힌다.
+                className="flex flex-wrap gap-x-[4px] gap-y-[4px] whitespace-nowrap text-[14px] leading-none"
                 style={{ color: "#8C8C8C" }}
               >
-                {formatEventStamp(r.ms)}
+                {formatEventStamp(r.ms)
+                  .split(" ")
+                  .map((t) => (
+                    <span key={t} suppressHydrationWarning>
+                      {t}
+                    </span>
+                  ))}
               </span>
             </div>
           </button>
