@@ -436,5 +436,5 @@ export const IMMERSIVE_EXTRA_INSET = 20;
  *  같은 구간이라 결과가 안 갈린다. 자세한 건 sideRail.tsx. */
 export const SIDE_RAIL_W = 84;
 
-/** Duo 바닥 여백(px) — iOS 홈 인디케이터 자리. 레일 탭 알약도 여기서 뜬다. */
+/** Duo 바닥 여백(px) — iOS 홈 인디케이터 자리. 콘텐츠가 여기서 끝난다. */
 export const SIDE_RAIL_BOTTOM = 34;

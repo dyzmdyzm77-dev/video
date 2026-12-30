@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { readCompareSize } from "./compareSize";
 import { DEVICES, type RailKind } from "./devicePresets";
 import { useDeviceScope, type DeviceScope } from "./deviceScope";
 import { LANDSCAPE_EVENT } from "./deviceRotate";
-import { SIDE_RAIL_BOTTOM, SIDE_RAIL_W } from "./layoutRules";
+import { SIDE_RAIL_W } from "./layoutRules";
 import { readDeviceWide } from "./useDeviceWidth";
 
 // ============================================================================
@@ -16,8 +16,10 @@ import { readDeviceWide } from "./useDeviceWidth";
 // 방향이든, 펼침은 가로일 때만이고 펼침을 세로로 들면 보통 아이폰처럼 위아래다.
 //
 // 치수는 접힘 실기기 스크린샷(사용자 제공 2026-12-30, 466×678)에서 쟀다: 레일 폭
-// 84, 시계 중심 y 92.5, 와이파이 고리 중심 y 130, 알약 폭 48 · 바닥에서 34. 레일은
-// 색이 없다 — 화면 배경이 그대로 이어지고 그 위에 요소만 떠 있다.
+// 84, 시계 중심 y 92.5, 와이파이 고리 중심 y 130. 탭 알약은 HIG 그림을 466 폭으로
+// 환산했다: 폭 49 · 탭 간격 53 · 바닥에서 24. 전부 카메라 구멍과 같은 세로선(오른쪽
+// 끝에서 47.7)에 선다 — 레일 한가운데(42)가 아니다. 레일은 색이 없다 — 화면 배경이
+// 그대로 이어지고 그 위에 요소만 떠 있다.
 //
 // 레일은 콘텐츠 컬럼 '안'에 absolute 로 뜨고 컬럼이 오른쪽을 84 비운다. 밖에 형제로
 // 세우면 시트·딤이 레일을 못 덮는다(실기기에선 화면 전체를 덮는다).
@@ -59,11 +61,18 @@ export function readSideRail(scope: DeviceScope = 0): SideRailState {
   };
 }
 
+// 첫 하이드레이션이 끝났는가 — 그 뒤에 새로 뜨는 화면(홈↔영상)은 처음부터 제값으로
+// 그린다. 매번 '레일 없음'에서 시작하면 탭을 옮길 때마다 하단 탭이 한 번 번쩍인다.
+let hydrated = false;
+
 /** SSR·첫 렌더는 '레일 없음'으로 맞춰 하이드레이션 불일치를 막는다. */
 export function useSideRail(): SideRailState {
   const scope = useDeviceScope();
-  const [state, setState] = useState<SideRailState>(NONE);
+  const [state, setState] = useState<SideRailState>(() =>
+    hydrated ? readSideRail(scope) : NONE,
+  );
   useEffect(() => {
+    hydrated = true;
     const read = () => {
       const next = readSideRail(scope);
       setState((p) =>
@@ -96,6 +105,193 @@ export type RailTab = {
   onClick?: () => void;
 };
 
+// ── 탭 알약의 움직임 ────────────────────────────────────────────────────────
+// iOS 의 유리 탭바처럼 움직인다(사용자 지정 2026-12-30: "실제 IOS처럼 자연스럽지
+// 않네? 인터렉션 이런게"): 누르면 선택 표시가 알약 밖까지 부풀며 손가락 밑으로 오고,
+// 누른 채 끌면 따라오고, 놓으면 가장 가까운 탭에 탄력 있게 붙는다.
+const PILL_W = 49;
+const LENS_W = 43;
+const LENS_H = 56;
+/** 알약 끝에서 첫 탭 중심까지. */
+const END = 31;
+/** 탭 간격 — 접힘 가로는 세로가 짧아 iOS 가 촘촘히 세운다. */
+const PITCH = 53;
+const PITCH_COMPACT = 47.5;
+const PILL_BOTTOM = 24;
+/** 화면 오른쪽 끝에서 카메라 구멍·시계·알약의 중심선까지. */
+const AXIS_RIGHT = 47.7;
+
+/** 감쇠 스프링을 CSS linear() 로 — 살짝 넘쳤다 돌아온다. */
+const SPRING = (() => {
+  const zeta = 0.62;
+  const w = 13;
+  const wd = w * Math.sqrt(1 - zeta * zeta);
+  const pts = Array.from({ length: 31 }, (_, i) => {
+    const t = i / 30;
+    if (i === 30) return "1";
+    const x =
+      1 -
+      Math.exp(-zeta * w * t) *
+        (Math.cos(wd * t) + ((zeta * w) / wd) * Math.sin(wd * t));
+    return x.toFixed(4);
+  });
+  return `linear(${pts.join(",")})`;
+})();
+
+// 홈↔영상은 화면이 통째로 갈려 레일도 새로 뜬다. 놓은 자리를 남겨 새 레일이 거기서
+// 이어 움직이게 한다 — 안 그러면 선택 표시가 순간이동한다.
+let handoff: { scope: DeviceScope; y: number; at: number } | null = null;
+
+function RailTabs({ tabs, compact }: { tabs: RailTab[]; compact: boolean }) {
+  const scope = useDeviceScope();
+  const ref = useRef<HTMLUListElement>(null);
+  const pitch = compact ? PITCH_COMPACT : PITCH;
+  const center = (i: number) => END + i * pitch;
+  const height = END * 2 + pitch * (tabs.length - 1);
+  const active = Math.max(0, tabs.findIndex((t) => t.active));
+
+  // 누르고 있는 동안의 손가락 y(알약 안 좌표). null = 안 누름.
+  const [touchY, setTouchY] = useState<number | null>(() =>
+    handoff && handoff.scope === scope && Date.now() - handoff.at < 3000
+      ? handoff.y
+      : null,
+  );
+  // 이어받은 자리에서 한 번 그린 뒤 놓는다 — 그래야 전환이 거기서 출발한다.
+  useEffect(() => {
+    handoff = null;
+    let b = 0;
+    const a = requestAnimationFrame(() => {
+      b = requestAnimationFrame(() => setTouchY(null));
+    });
+    return () => {
+      cancelAnimationFrame(a);
+      cancelAnimationFrame(b);
+    };
+  }, []);
+
+  const pressed = touchY !== null;
+  const lo = center(0);
+  const hi = center(tabs.length - 1);
+  // 양 끝을 넘으면 고무줄처럼 조금만 따라간다.
+  const lensY =
+    touchY === null
+      ? center(active)
+      : touchY < lo
+        ? lo - Math.min(8, (lo - touchY) * 0.2)
+        : touchY > hi
+          ? hi + Math.min(8, (touchY - hi) * 0.2)
+          : touchY;
+  const nearest = (y: number) =>
+    Math.min(tabs.length - 1, Math.max(0, Math.round((y - END) / pitch)));
+  const lit = pressed ? nearest(lensY) : active;
+
+  // 목업은 축소돼 그려지므로(--device-scale) 화면 좌표를 알약 좌표로 되돌린다.
+  const localY = (e: React.PointerEvent) => {
+    const el = ref.current!;
+    const box = el.getBoundingClientRect();
+    return ((e.clientY - box.top) / box.height) * el.offsetHeight;
+  };
+  const release = (e: React.PointerEvent) => {
+    if (!pressed) return;
+    const i = nearest(localY(e));
+    const go = i !== active ? tabs[i].onClick : undefined;
+    setTouchY(null);
+    if (!go) return; // 아직 화면이 없는 탭은 원래 자리로 돌아간다.
+    handoff = { scope, y: center(i), at: Date.now() };
+    go();
+  };
+
+  return (
+    <nav
+      className="absolute"
+      style={{
+        right: `${AXIS_RIGHT - PILL_W / 2}px`,
+        bottom: `${PILL_BOTTOM}px`,
+        width: `${PILL_W}px`,
+        height: `${height}px`,
+      }}
+    >
+      <div
+        className="absolute inset-0 rounded-full motion-reduce:!transition-none"
+        style={{
+          scale: pressed ? "1.05 1.025" : "1",
+          transition: `scale 450ms ${SPRING}`,
+          backgroundColor: "rgba(255,255,255,0.72)",
+          backdropFilter: "blur(18px) saturate(180%)",
+          WebkitBackdropFilter: "blur(18px) saturate(180%)",
+          boxShadow:
+            "0 0 0 0.5px rgba(0,0,0,0.14), inset 0 0 0 1px rgba(255,255,255,0.8), 0 6px 20px rgba(0,0,0,0.09)",
+        }}
+      />
+      {/* 선택 표시 — 평소엔 옅은 회색 판, 누르면 떠오른 유리 방울. */}
+      <span
+        aria-hidden
+        data-rail-lens
+        className="absolute left-1/2 top-0 rounded-full motion-reduce:!transition-none"
+        style={{
+          width: `${LENS_W}px`,
+          height: `${LENS_H}px`,
+          marginLeft: `${-LENS_W / 2}px`,
+          marginTop: `${-LENS_H / 2}px`,
+          translate: `0 ${lensY}px`,
+          scale: pressed ? "1.34 1.2" : "1",
+          backgroundColor: pressed
+            ? "rgba(255,255,255,0.55)"
+            : "rgba(0,0,0,0.065)",
+          boxShadow: pressed
+            ? "0 0 0 0.5px rgba(0,0,0,0.1), inset 0 1px 2px rgba(255,255,255,0.95), inset 0 -2px 5px rgba(0,0,0,0.07), 0 6px 16px rgba(0,0,0,0.14)"
+            : "0 0 0 0.5px rgba(0,0,0,0), inset 0 1px 2px rgba(255,255,255,0), inset 0 -2px 5px rgba(0,0,0,0), 0 6px 16px rgba(0,0,0,0)",
+          transition: `translate ${pressed ? "160ms cubic-bezier(0.2,0.8,0.3,1)" : `620ms ${SPRING}`}, scale ${pressed ? "380ms" : "560ms"} ${SPRING}, background-color 220ms ease, box-shadow 220ms ease`,
+        }}
+      />
+      <ul
+        ref={ref}
+        className="absolute inset-0 cursor-pointer select-none"
+        style={{ touchAction: "none", WebkitTapHighlightColor: "transparent" }}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setTouchY(localY(e));
+        }}
+        onPointerMove={(e) => {
+          if (pressed) setTouchY(localY(e));
+        }}
+        onPointerUp={release}
+        onPointerCancel={() => setTouchY(null)}
+      >
+        {tabs.map((t, i) => (
+          <li
+            key={t.label}
+            className="absolute inset-x-0"
+            style={{ top: `${center(i) - pitch / 2}px`, height: `${pitch}px` }}
+          >
+            {/* 손가락은 위 ul 이 받는다. 버튼은 키보드·보조기기용이다. */}
+            <button
+              type="button"
+              aria-label={t.label}
+              aria-current={t.active ? "page" : undefined}
+              onClick={t.onClick}
+              className="pointer-events-none flex h-full w-full items-center justify-center rounded-full"
+            >
+              <span
+                aria-hidden
+                className="block h-[29px] w-[29px] motion-reduce:!transition-none"
+                style={{
+                  scale: pressed && lit === i ? "1.16" : "1",
+                  transition: `scale 380ms ${SPRING}, background-color 160ms ease`,
+                  backgroundColor: lit === i ? "#1D6CEB" : "#111111",
+                  WebkitMask: `url(${t.iconSrc}) center / contain no-repeat`,
+                  mask: `url(${t.iconSrc}) center / contain no-repeat`,
+                }}
+              />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 export default function SideRail({
   state,
   showStatus,
@@ -116,8 +312,8 @@ export default function SideRail({
     >
       {showStatus && (
         <div
-          className="absolute inset-x-0 flex flex-col items-center text-[#111111]"
-          style={{ top: `${top}px` }}
+          className="absolute flex w-[60px] flex-col items-center text-[#111111]"
+          style={{ top: `${top}px`, right: `${AXIS_RIGHT - 30}px` }}
         >
           <span className="text-[17px] font-semibold leading-[21px]">5:14</span>
           {/* 고리 = 배터리, 가운데 = 와이파이, 아래 점 네 개 = 통신 감도. */}
@@ -145,39 +341,7 @@ export default function SideRail({
         </div>
       )}
       {/* 세로 탭바 — 옆으로 서면 글자 없이 아이콘만 남는다(HIG). */}
-      <nav
-        className="absolute left-1/2 -translate-x-1/2 rounded-full bg-white"
-        style={{
-          bottom: `${SIDE_RAIL_BOTTOM}px`,
-          width: "48px",
-          boxShadow: "0 0 0 1px rgba(0,0,0,0.08), 0 4px 14px rgba(0,0,0,0.08)",
-        }}
-      >
-        <ul className="flex flex-col">
-          {tabs.map((t) => (
-            <li key={t.label}>
-              <button
-                type="button"
-                aria-label={t.label}
-                aria-current={t.active ? "page" : undefined}
-                onClick={t.onClick}
-                className="flex h-[48px] w-[48px] items-center justify-center rounded-full"
-                style={{ boxShadow: t.active ? "inset 0 0 0 3px #fff" : undefined, backgroundColor: t.active ? "#EEF1F5" : undefined }}
-              >
-                <span
-                  aria-hidden
-                  className="block h-[30px] w-[30px]"
-                  style={{
-                    backgroundColor: t.active ? "#1D6CEB" : "#7F7F7F",
-                    WebkitMask: `url(${t.iconSrc}) center / contain no-repeat`,
-                    mask: `url(${t.iconSrc}) center / contain no-repeat`,
-                  }}
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <RailTabs tabs={tabs} compact={state.camera === "content"} />
     </div>
   );
 }
