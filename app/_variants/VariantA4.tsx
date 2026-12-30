@@ -2674,6 +2674,8 @@ function ExpandedView({
   // 사이드 패널(1080+) 전용 — A-2 그대로: 녹화 모드에서 카메라 목록/움직임 감지
   // 탭을 패널 위쪽에 둔다. 세로/가로 스트립(아래 bottomStrip)은 탭 없이 적층이라
   // 여기서만 쓴다.
+  // 좌우 여백은 아래 목록(px-4)과 같은 16 이다(사용자 지정 2026-12-30: "여백
+  // 최소값으로 해서, 밑에 영상 목록 가로폭 맞추자") — 20 이라 탭만 4 안쪽에서 시작했다.
   const tabsBlock = (
     <>
       {mode !== "recording" && (
@@ -2682,7 +2684,7 @@ function ExpandedView({
         // 뭐가 있는지 이름표가 없었다. 서식·여백(14/14)은 탭과 같다.
         <>
           <div
-            className="flex items-center px-5"
+            className="flex items-center px-4"
             style={{ paddingTop: "14px", paddingBottom: "14px" }}
           >
             <span
@@ -2697,7 +2699,7 @@ function ExpandedView({
       )}
       {mode === "recording" && (
         <>
-          <div className="flex items-center px-5" style={{ gap: "20px" }}>
+          <div className="flex items-center px-4" style={{ gap: "20px" }}>
             {([
               { key: "list", label: "카메라 목록" },
               { key: "motion", label: "움직임 감지" },
