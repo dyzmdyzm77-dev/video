@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { hideDuoStrip } from "./realDuo";
 import { readCssRotated, readForcedPortrait } from "./useDeviceWidth";
 
 // ============================================================================
@@ -42,8 +41,7 @@ export function setBarColor(landscape?: boolean) {
   // 색을 바꿔야지"). 확대·가로(검은 영상 화면)는 검정, 세로 보통 화면은 흰색.
   // 사파리는 theme-color 를 무시하지만 홈화면 앱은 이 값을 상태바에 쓴다 —
   // 사용자는 홈화면 추가로 쓰고 있다.
-  // 실제 Duo 는 오른쪽 띠를 가리려고 늘 검정이다(realDuo.ts 의 hideDuoStrip).
-  const color = landscape || hideDuoStrip() ? "#000000" : "#ffffff";
+  const color = landscape ? "#000000" : "#ffffff";
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (!meta) {
     meta = document.createElement("meta");

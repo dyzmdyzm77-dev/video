@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect } from "react";
-import { setBarColor } from "./deviceRotate";
-import { hideDuoStrip, isRealDuo } from "./realDuo";
 
 // ============================================================================
 // 실기기에서 화면 크기가 바뀐 걸 놓치지 않게 지켜본다
@@ -36,30 +34,12 @@ export default function ViewportWatch() {
         getComputedStyle(probe).padding,
       ].join("|");
     let last = key();
-    // 실제 Duo 는 오른쪽 띠를 검게 칠해 가린다. 접고 펴면 가릴지가 바뀌므로(펼침 세로는
-    // 안 가린다) 크기가 바뀔 때마다 다시 맞춘다. 검은 화면(확대·가로)이면 원래 검정이다.
-    // 뜬 직후엔 Next 가 theme-color 메타를 다시 써서 흰색으로 돌아가기도 한다 — 그래서
-    // 한 번 맞추고 끝내지 않고, 아래 주기 점검에서 어긋나 있으면 다시 맞춘다.
-    const tint = () => {
-      if (!isRealDuo()) return;
-      const d = document.documentElement.dataset;
-      const dark = d.immersive === "true" || d.landscape === "true";
-      const want = dark || hideDuoStrip() ? "#000000" : "#ffffff";
-      const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-      const bg = document.documentElement.style.backgroundColor;
-      const bgWant = want === "#000000" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)";
-      if (meta?.content === want && bg === bgWant) return;
-      setBarColor(dark);
-    };
-    tint();
     // 진짜 resize 가 왔으면 훅들이 방금 읽은 값이 기준이다.
     const onResize = (e: Event) => {
       if (e.isTrusted) last = key();
-      tint();
     };
     const check = () => {
       if (document.hidden) return;
-      tint();
       const now = key();
       if (now === last) return;
       last = now;

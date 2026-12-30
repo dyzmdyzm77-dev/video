@@ -40,8 +40,8 @@ export type SideRailState = {
   compact: boolean;
   /** 실기기에서 iOS 가 비워 둔 띠 자리에 세우는가. */
   strip: boolean;
-  /** 화면 오른쪽 끝에서 알약 중심선까지. */
-  axis: number;
+  /** 레일 배치는 쓰되 탭은 안 그리는가(실제 Duo — 띠에 가려진 셈 친다). */
+  hidden: boolean;
   /** 실제 Duo 인가 — 시계·와이파이는 iOS 가 그리므로 안 그린다. */
   real: boolean;
 };
@@ -49,8 +49,6 @@ export type SideRailState = {
 /** 화면 오른쪽 끝에서 카메라 구멍·시계·알약의 중심선까지. */
 const AXIS_RIGHT = 47.7;
 const PILL_W = 49;
-/** 띠가 웹 바깥일 때 알약 좌우에 두는 틈. */
-const OUTSIDE_GAP = 6;
 
 const NONE: SideRailState = {
   duo: false,
@@ -59,7 +57,7 @@ const NONE: SideRailState = {
   width: SIDE_RAIL_W,
   compact: false,
   strip: false,
-  axis: AXIS_RIGHT,
+  hidden: false,
   real: false,
 };
 
@@ -73,14 +71,18 @@ const NONE: SideRailState = {
 //   ("원래 그 듀오 여백부분에 없고 따로 옆에 공간을 내서 추가됬어"). Safari 27.1 보도도
 //   같다. 애플 문서(HIG · Safari 27/27.1 릴리스 노트)엔 웹에서 띠를 쓰는 방법이 없다.
 // 그래서 실기기는 목업(띠 안에 탭)과 똑같이 못 만든다. 경우별로:
-//   · 띠가 웹 바깥 + 가로로 넓다(펼침 가로 867 · 접힘 가로) — 웹 오른쪽 끝, 띠에 바짝
-//     붙여 알약 폭만큼만(61) 비워 세운다. 84 를 다 비우면 띠와 합쳐 여백이 두 배다.
-//   · 띠가 웹 바깥 + 세로로 길다(접힘 382 · 펼침 세로) — 옆에 칸을 낼 폭이 없어 하단 탭.
+//   · 띠가 웹 바깥이다(접힘 382 · 펼침 가로 867 · 접힘 가로) — **탭을 안 그린다.**
+//     목업에선 탭이 띠 안에 서는데 실기기에선 그 자리를 iOS 상태바가 차지하니, 탭이
+//     상태바에 가려진 셈 친다(사용자 지정 2026-12-31: "그 하단 탭 영역을 없애줘. 그
+//     실제 기기에서만. 어떻게 보면 가려지는거지? 그 상태바에"). 띠 옆에 칸을 따로
+//     내거나(61) 하단 탭으로 두던 건 목업과 간격이 달라져 뺐다. 홈↔영상 이동은 탭
+//     말고 화면 안 진입점으로만 된다.
+//   · 펼침 세로 — 띠가 없다. 하단 탭 그대로.
 //   · env(right) 가 띠 폭으로 들어온다 — iOS 가 웹을 띠 밑까지 깔아 주는 경우(지금은
 //     없다, 나중 버전 대비). 띠 안에 세운다. 목업과 같아진다.
 //   · 폭 951 이 다 들어오는데 env 가 0 이다 — 오른쪽 84 를 우리가 비운다(에뮬레이터).
 // 전체화면 API 로 띠를 걷는 길도 없다 — 이 기기엔 requestFullscreen 이 없다(실기기
-// 계기판 2026-12-31: fsApi=undefined). 띠의 시계·와이파이는 검게 칠해 가린다(realDuo.ts).
+// 계기판 2026-12-31: fsApi=undefined).
 // 화면 크기는 펼쳐도 466 으로 남는다는 보고가 있어, 접힘/펼침은 창 크기로 가른다.
 function readInsetRight(): number {
   const probe = document.createElement("div");
@@ -103,14 +105,10 @@ function readRealRail(): SideRailState {
   // 창 크기가 잠깐 세로 값으로 들어올 수 있다.
   const wide = w > h || window.matchMedia("(orientation: landscape)").matches;
   if (wide && near(w, 951)) return { ...base, rail: true };
-  if (wide) {
-    return {
-      ...base,
-      rail: true,
-      width: PILL_W + OUTSIDE_GAP * 2,
-      axis: PILL_W / 2 + OUTSIDE_GAP,
-    };
-  }
+  // 띠가 웹 바깥이다(실기기의 실제 경우). 탭을 안 그린다 — 폭 0 짜리 레일로 둬서
+  // 콘텐츠가 목업의 콘텐츠 컬럼(382 · 867)과 똑같이 앉게 한다. 펼침 세로만 하단 탭.
+  const unfoldedPortrait = !wide && w > 600;
+  if (!unfoldedPortrait) return { ...base, rail: true, width: 0, hidden: true };
   return base;
 }
 
@@ -185,6 +183,10 @@ export function sideRailColumn(s: SideRailState): React.CSSProperties {
   return {
     alignSelf: "flex-start",
     width: `calc(100% - ${s.width}px)`,
+    // 컨테이너 쿼리 단위(cqw)의 기준을 프레임이 아니라 이 컬럼으로 옮긴다. 안 그러면
+    // 단일 영상의 '16:9 높이'(56.25cqw)가 레일까지 낀 프레임 폭으로 계산돼, 접힘 목업
+    // (466)에서 영상이 382×262 로 16:9 보다 길어졌다 — 실기기(프레임 382)는 215 다.
+    container: "app-frame / inline-size",
     paddingTop: s.camera === "content" ? "44px" : undefined,
   };
 }
@@ -260,15 +262,7 @@ const SPRING = (() => {
 // 이어 움직이게 한다 — 안 그러면 선택 표시가 순간이동한다.
 let handoff: { scope: DeviceScope; y: number; at: number } | null = null;
 
-function RailTabs({
-  tabs,
-  compact,
-  axis,
-}: {
-  tabs: RailTab[];
-  compact: boolean;
-  axis: number;
-}) {
+function RailTabs({ tabs, compact }: { tabs: RailTab[]; compact: boolean }) {
   const scope = useDeviceScope();
   const ref = useRef<HTMLUListElement>(null);
   const pitch = compact ? PITCH_COMPACT : PITCH;
@@ -331,7 +325,7 @@ function RailTabs({
     <nav
       className="absolute"
       style={{
-        right: `${axis - PILL_W / 2}px`,
+        right: `${AXIS_RIGHT - PILL_W / 2}px`,
         bottom: `${PILL_BOTTOM}px`,
         width: `${PILL_W}px`,
         height: `${height}px`,
@@ -431,6 +425,8 @@ export default function SideRail({
   // 구멍이 레일에 없으면 그 자리만큼(50) 시계가 올라간다 — 애플이 잡아 두는 상태
   // 영역 높이가 구멍 포함 170, 없을 때 120 이다.
   const top = state.camera === "rail" ? 82 : 32;
+  // 실제 Duo 는 탭을 안 그린다 — 띠에 가려진 셈 친다(readRealRail 주석).
+  if (state.hidden) return null;
   return (
     <div
       className="absolute inset-y-0 bg-white"
@@ -471,7 +467,7 @@ export default function SideRail({
         </div>
       )}
       {/* 세로 탭바 — 옆으로 서면 글자 없이 아이콘만 남는다(HIG). */}
-      <RailTabs tabs={tabs} compact={state.compact} axis={state.axis} />
+      <RailTabs tabs={tabs} compact={state.compact} />
     </div>
   );
 }
