@@ -494,6 +494,28 @@ body {
       border-radius 0.22s ease,
       transform 0.22s ease;
   }
+  /* iPhone Duo 접힘 ↔ 펼침 전환(duoFold.ts) — 도는 동안 진짜 화면과 목업은 숨기고
+     크기는 즉시 갈아끼운다. 비교 자리의 화면(.asis-frame 안)은 그대로 보인다. */
+  html[data-folding="true"] body,
+  html[data-folding="true"] .device-frame,
+  html[data-folding="true"] .app-safe-frame {
+    transition: none;
+  }
+  html[data-folding="true"] :is(.device-frame, .device-ruler),
+  html[data-folding="true"]
+    .app-safe-frame:not([data-fold-clone], .asis-frame .app-safe-frame) {
+    opacity: 0;
+  }
+  .app-safe-frame[data-fold-clone] {
+    position: absolute;
+    inset: 0;
+    transform: none;
+  }
+  [data-fold-clone],
+  [data-fold-clone] * {
+    transition: none !important;
+    animation: none !important;
+  }
   /* 드래그 중엔 '폭·세로'를 즉시 마우스에 반응하게 전환을 끈다(자유 리사이즈라
      가로·세로가 같은 타이밍으로 따라와야 한다). 라운드·크로스페이드만 부드럽게
      — 전환 목록에서 width·height 를 뺀다. */

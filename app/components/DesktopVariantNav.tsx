@@ -24,6 +24,7 @@ import {
   presetSize,
 } from "./devicePresets";
 import { downloadShot } from "./captureShot";
+import { playDuoFold } from "./duoFold";
 import {
   exitImmersive,
   readImmersive,
@@ -253,8 +254,17 @@ export default function DesktopVariantNav() {
     window.dispatchEvent(new Event("asisonlychange"));
   }, [asisOnly]);
 
-  // 프리셋 크기를 문서 루트에 반영하고 강조 인덱스를 맞춘다.
+  // 프리셋을 고른다. iPhone Duo 접힘 ↔ 펼침끼리는 실물처럼 접고 펴며 넘어간다.
   const applyPreset = (i: number) => {
+    const from = DEVICES[active]?.duo;
+    const to = DEVICES[i].duo;
+    if (from && to && from !== to)
+      playDuoFold(to === "open", () => setPreset(i));
+    else setPreset(i);
+  };
+
+  // 프리셋 크기를 문서 루트에 반영하고 강조 인덱스를 맞춘다.
+  const setPreset = (i: number) => {
     const d = DEVICES[i];
     const root = document.documentElement;
     // 가로 모드면 프리셋도 눕혀서 적용한다 — 안 그러면 세로로 되돌아간다.

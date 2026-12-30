@@ -63,6 +63,8 @@ export type DevicePreset = {
    *  기준이 되고 다른 축은 1~3% 어긋난다(목업을 늘리면 화면 안이 왜곡되므로
    *  배율은 가로·세로 같은 값을 쓴다). */
   mmH?: number;
+  /** iPhone Duo 의 자세 — 둘 사이를 오갈 때 접고 펴는 전환을 보여준다(duoFold.ts). */
+  duo?: "folded" | "open";
 };
 
 export const DEVICES: DevicePreset[] = [
@@ -111,11 +113,11 @@ export const DEVICES: DevicePreset[] = [
   // 몸체 폭은 접힘 -1.5% · 펼침 0% 로 맞는다.
   {
     w: 466, h: 678, r: 77, rHinge: 12, rs: 59, rsHinge: 8, m: 18, label: "466px", sub: "iPhone Duo(접힘)",
-    chip: "Duo 접힘", mm: 84.1, mmH: 117.8, punch: "corner", rail: "always",
+    chip: "Duo 접힘", mm: 84.1, mmH: 117.8, punch: "corner", rail: "always", duo: "folded",
   },
   {
     w: 951, h: 669, r: 76, rs: 55, m: 21, label: "951px", sub: "iPhone Duo(펼침)",
-    chip: "Duo 펼침", mm: 164.6, mmH: 117.8, punch: "none", rail: "wide",
+    chip: "Duo 펼침", mm: 164.6, mmH: 117.8, punch: "none", rail: "wide", duo: "open",
   },
 ];
 
