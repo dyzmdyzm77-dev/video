@@ -45,6 +45,10 @@ This version has breaking changes — APIs, conventions, and file structure may 
   패널 안 감지 탭은 가로 시간바가 아니라 **세로 타임라인**(`SideEventTimeline`) —
   가로 시간바는 폭이 넓어야 쓸 만한데 패널이 좁다. A안 단일 영상 화면만 해당하고
   다채널(그리드)은 그대로다.
+- **iPhone Duo 는 상태바·탭바가 오른쪽 레일(`SIDE_RAIL_W` 84)로 간다.**
+  접힘은 늘, 펼침은 가로일 때만이고 펼침 세로는 하단 탭 그대로다. 안드로이드 하단
+  버튼은 안 그린다. 판정·그리기는 `app/components/sideRail.tsx` 하나고, 적용은
+  A-4 · A-4(수정01) · 홈이다(숨긴 안과 `AsIsPanel` 은 하단 탭 그대로).
 - **폭만 보는 분기는 `WIDE_BP`(620) · `SIDE_PANEL_BP`(1080) 둘.** 의미가 다르니
   (620은 홈 1단↔2단, 1080은 사이드 패널) 하나로 합치지 말 것.
 - **기기 폭은 `useDeviceWidth()` / `readDeviceWidth()` 로만 읽는다.** 인라인으로 다시 만들지 말 것.

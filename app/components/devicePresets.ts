@@ -19,6 +19,10 @@
  *  접힘), none = 안 보임(Duo 펼침 — 화면 밑 카메라라 켤 때만 드러난다). */
 export type PunchKind = "center" | "fold8" | "trifold" | "corner" | "none";
 
+/** 상태바·탭바가 오른쪽 레일로 서는 때(sideRail.tsx). always = 늘(Duo 접힘),
+ *  wide = 가로로 들었을 때만(Duo 펼침). */
+export type RailKind = "always" | "wide";
+
 export type DevicePreset = {
   w: number;
   h: number;
@@ -36,6 +40,8 @@ export type DevicePreset = {
   rsHinge?: number;
   /** 카메라 구멍 위치. 안 적으면 폭 구간으로 정한다(punchFor). */
   punch?: PunchKind;
+  /** 오른쪽 레일. iPhone Duo 만 적는다. */
+  rail?: RailKind;
   /** 실기기 몸체 가로(mm) — '실제 사이즈로 보기'에서 목업을 실물 크기로 그릴 때
    *  쓴다. 목업 바깥 윤곽(w + 2·m)이 이 폭이 되도록 배율을 잡으므로, 화면이
    *  아니라 **몸체(베젤 포함)** 치수를 넣는다.
@@ -105,11 +111,11 @@ export const DEVICES: DevicePreset[] = [
   // 몸체 폭은 접힘 -1.5% · 펼침 0% 로 맞는다.
   {
     w: 466, h: 678, r: 77, rHinge: 12, rs: 59, rsHinge: 8, m: 18, label: "466px", sub: "iPhone Duo(접힘)",
-    chip: "Duo 접힘", mm: 84.1, mmH: 117.8, punch: "corner",
+    chip: "Duo 접힘", mm: 84.1, mmH: 117.8, punch: "corner", rail: "always",
   },
   {
     w: 951, h: 669, r: 76, rs: 55, m: 21, label: "951px", sub: "iPhone Duo(펼침)",
-    chip: "Duo 펼침", mm: 164.6, mmH: 117.8, punch: "none",
+    chip: "Duo 펼침", mm: 164.6, mmH: 117.8, punch: "none", rail: "wide",
   },
 ];
 

@@ -143,11 +143,11 @@ export default function DesktopVariantNav() {
   // 안 보였다 — 안 쓰는 그룹을 접어 자리를 비운다(사용자 요청 2026-10-02).
   // 접힘(64px) 레일에서는 무시한다: 거기선 그룹 제목이 1px 로 눌려 있어
   // 다시 펼 손잡이가 없는데, 접힌 채로 들어가면 아이콘까지 사라져 길이 막힌다.
-  // 시작은 전부 접힌 상태다(사용자 지정 2026-10-02) — 열고 들어오면 제목
-  // 줄과 하단 액션만 보이고, 필요한 그룹만 펴서 쓴다.
+  // 해상도는 펼친 채로 시작한다(사용자 지정 2026-12-30: "해상도 탭은 좀 열어놔").
+  // 전부 접고 시작하던 것(2026-10-02)에서 제일 자주 쓰는 그룹만 뺐다.
   const [folded, setFolded] = useState<Record<GroupKey, boolean>>({
     variant: true,
-    device: true,
+    device: false,
   });
   const toggleGroup = (k: GroupKey) =>
     setFolded((f) => ({ ...f, [k]: !f[k] }));
@@ -282,6 +282,8 @@ export default function DesktopVariantNav() {
     // 트라이폴드(1080): 오른쪽 / Fold 8(864): 왼쪽 열 영상 중앙 / 그 외: 상단 중앙.
     // iPhone Duo 는 프리셋에 따로 적혀 있다(접힘: 오른쪽 위 / 펼침: 안 보임).
     root.dataset.punch = presetPunch(d);
+    // 상태바·탭바가 옆으로 서는 기기인가(sideRail.tsx).
+    root.dataset.rail = d.rail ?? "";
     // 이름 있는 실기기(sub)는 고정 규격이라 드래그 리사이즈를 잠근다. 이름 없는
     // 제너릭 폭(360/480/620/780/1080)만 자유롭게 드래그할 수 있다(CSS 가 참조).
     root.dataset.deviceLocked = d.sub ? "true" : "false";
@@ -312,6 +314,7 @@ export default function DesktopVariantNav() {
     root.style.setProperty("--device-margin", `${m}px`);
     root.dataset.punch =
       w >= 1080 ? "trifold" : w >= 864 ? "fold8" : "center";
+    root.dataset.rail = "";
     // 직접 입력(커스텀)은 자유 규격이라 드래그 허용.
     root.dataset.deviceLocked = "false";
     setActive(-1);

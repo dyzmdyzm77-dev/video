@@ -54,6 +54,7 @@ import { nextVideoFit, videoFitIcon, type VideoFit } from "../components/videoFi
 import { AUTO_HIDE_MS, useAutoHide } from "../components/useAutoHide";
 import { useDimSync } from "../components/dimSync";
 import AndroidNav from "../components/AndroidNav";
+import SideRail, { sideRailPadding, useSideRail } from "../components/sideRail";
 import {
   useDeviceRatio,
   useDeviceWide,
@@ -89,6 +90,7 @@ import {
   LANDSCAPE_EDGE,
   LANDSCAPE_EDGE_ANDROID,
   LANDSCAPE_TOP_INSET,
+  SIDE_RAIL_BOTTOM,
 } from "../components/layoutRules";
 
 // 화면 맞춤이 도는 순서 — contain ↔ cover 둘만, fill 은 뺐다
@@ -348,6 +350,8 @@ export default function VariantA4({
   // 확대(크게 보기)를 눌렀을 때 '어느 기기에서 눌렀나' — 비교하기에서 자리마다
   // 해상도가 다를 수 있어, 눕힐지 말지를 그 기기 크기로 판단한다(immersive.ts).
   const zoomScope = useDeviceScope();
+  // iPhone Duo 면 상태바·하단 탭바가 오른쪽 레일로 간다.
+  const sideRail = useSideRail();
 
   // 안을 바꿔도 보던 화면 종류(다채널/단일 · 실시간/녹화)는 이어진다 —
   // 문서 루트에 남겨 두고 새로 뜨는 안이 물려받는다(components/screenState.ts).
@@ -1311,9 +1315,12 @@ export default function VariantA4({
     )}
     {/* 700 컬럼 양옆에 남는 여백도 흰색이다 — 홈과 같은 회색(#EDF0F5)을 깔아
         봤는데 안 어울렸다(사용자 지정 2026-09-03: "그냥 흰색으로 해줘"). */}
-    <div className="relative flex min-h-0 flex-1 w-full flex-col overflow-hidden bg-white">
+    <div
+      className="relative flex min-h-0 flex-1 w-full flex-col overflow-hidden bg-white"
+      style={sideRailPadding(sideRail)}
+    >
       {/* 안드로이드 상태바 — Android 환경에서만 */}
-      {platform === "android" && chromeVisible && (
+      {platform === "android" && chromeVisible && !sideRail.rail && (
         <div
           className="status-bar relative flex flex-none items-center justify-between bg-white px-5 text-[13px] font-semibold text-neutral-900"
           style={{ height: "27px" }}
@@ -1491,7 +1498,26 @@ export default function VariantA4({
         onClose={() => setVariantPickerOpen(false)}
       />
 
-      {/* 하단 탭바 — 라이브·녹화 모드 모두에서 표시. */}
+      {/* 하단 탭바 — 라이브·녹화 모드 모두에서 표시. Duo 레일이면 옆으로 서고,
+          아래엔 홈 인디케이터 자리만 남는다. */}
+      {sideRail.rail ? (
+        <>
+          <div
+            className="mt-auto w-full flex-none"
+            style={{ height: `${SIDE_RAIL_BOTTOM}px` }}
+          />
+          <SideRail
+            state={sideRail}
+            showStatus={platform === "android" && chromeVisible}
+            tabs={[
+              { iconSrc: `${BASE}/nav/home.svg`, label: "홈", onClick: onHome },
+              { iconSrc: `${BASE}/nav/security.svg`, label: "경비" },
+              { iconSrc: `${BASE}/nav/video.svg`, label: "영상", active: true },
+              { iconSrc: `${BASE}/nav/menu.svg`, label: "전체" },
+            ]}
+          />
+        </>
+      ) : (
       <nav className="mx-auto mt-auto w-full border-t border-[#EBEBEB] bg-white">
         <ul
           className="mx-auto grid w-full max-w-[480px] grid-cols-4 items-center"
@@ -1503,11 +1529,14 @@ export default function VariantA4({
           <TabItem iconSrc={`${BASE}/nav/menu.svg`} label="전체" />
         </ul>
       </nav>
+      )}
 
     </div>
 
       {/* 하단 안드로이드 네비 — 디바이스 전체 폭(콘텐츠 620 컬럼 밖). 해상도별 형태. */}
-      <AndroidNav platform={platform} chromeVisible={chromeVisible} />
+      {!sideRail.rail && (
+        <AndroidNav platform={platform} chromeVisible={chromeVisible} />
+      )}
     </div>
   );
 }

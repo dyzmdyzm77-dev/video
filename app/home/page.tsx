@@ -4,9 +4,20 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BASE } from "../basePath";
 import AndroidNav from "../components/AndroidNav";
+import SideRail, {
+  readSideRail,
+  sideRailPadding,
+  useSideRail,
+} from "../components/sideRail";
 import { readDeviceWidth } from "../components/useDeviceWidth";
 import { useDeviceScope } from "../components/deviceScope";
-import { WIDE_BP, HOME_W_1COL, HOME_W_2COL } from "../components/layoutRules";
+import {
+  WIDE_BP,
+  HOME_W_1COL,
+  HOME_W_2COL,
+  SIDE_RAIL_BOTTOM,
+  SIDE_RAIL_W,
+} from "../components/layoutRules";
 
 // SSR 경고 없이 페인트 직전 실행되는 레이아웃 이펙트를 쓰기 위한 동형 훅.
 const useIsoLayoutEffect =
@@ -307,6 +318,8 @@ export function Inner({
     ? (params.get("from") as string)
     : "a1";
   const [chromeVisible, setChromeVisible] = useState(initialChrome);
+  // iPhone Duo 면 상태바·하단 탭바가 오른쪽 레일로 간다.
+  const sideRail = useSideRail();
   const [stamp, setStamp] = useState<string>("");
   const [zones, setZones] = useState<Zone[]>([
     { id: 1, name: "1층 회의실", status: "armed", expanded: true },
@@ -474,7 +487,7 @@ export function Inner({
     const varW = parseFloat(rootCS.getPropertyValue("--device-w"));
     const targetW =
       Number.isFinite(varW) && varW > 0
-        ? varW
+        ? varW - (readSideRail(scope).rail ? SIDE_RAIL_W : 0)
         : (wrap.parentElement?.getBoundingClientRect().width ?? 360) / ds;
     // 목표 해상도에서의 진짜 최종 컬럼 폭.
     const finalColW = twoCol
@@ -618,7 +631,7 @@ export function Inner({
     <div className="app-safe-frame h-full w-full flex flex-col items-center bg-white">
       <div
         className="relative flex min-h-0 flex-1 w-full flex-col overflow-hidden"
-        style={{ backgroundColor: "#EDF0F5" }}
+        style={{ backgroundColor: "#EDF0F5", ...sideRailPadding(sideRail) }}
       >
         {/* 펀치홀 카메라 점 — Android 환경에서 시스템 바가 보일 때만. 누르면 토글. */}
         {platform === "android" && chromeVisible && (
@@ -630,7 +643,7 @@ export function Inner({
           />
         )}
         {/* 안드로이드 상태바 — Android 환경에서만. 배경은 홈 화면과 동일 톤. */}
-        {platform === "android" && chromeVisible && (
+        {platform === "android" && chromeVisible && !sideRail.rail && (
           <div
             className="status-bar relative flex flex-none items-center justify-between px-5 text-[13px] font-semibold text-neutral-900"
             style={{ height: "27px", backgroundColor: "#EDF0F5" }}
@@ -842,19 +855,41 @@ export function Inner({
             단일(480)/2단(700) 상한을 헤더·콘텐츠와 맞춰 콘텐츠 오른쪽 끝(종 아이콘
             라인)을 따라간다. */}
         <div
-          className={`pointer-events-none absolute inset-x-0 z-10 mx-auto w-full ${twoCol ? "max-w-[700px]" : "max-w-[480px]"}`}
-          style={{ bottom: "60px", height: 0, transition: widenTransition }}
+          className="pointer-events-none absolute left-0 z-10"
+          style={{
+            // 레일이 서면 탭바가 아래에 없다 — 홈 인디케이터 위 · 레일 왼쪽으로.
+            right: sideRail.rail ? `${SIDE_RAIL_W}px` : 0,
+            bottom: sideRail.rail ? `${SIDE_RAIL_BOTTOM - 20}px` : "60px",
+            height: 0,
+          }}
         >
-          <img
-            src={`${BASE}/home/fab-chat.svg`}
-            alt=""
-            aria-hidden
-            className="absolute"
-            style={{ right: "3px", bottom: "-1px", width: "90px", height: "90px" }}
-          />
+          <div
+            className={`relative mx-auto h-0 w-full ${twoCol ? "max-w-[700px]" : "max-w-[480px]"}`}
+            style={{ transition: widenTransition }}
+          >
+            <img
+              src={`${BASE}/home/fab-chat.svg`}
+              alt=""
+              aria-hidden
+              className="absolute"
+              style={{ right: "3px", bottom: "-1px", width: "90px", height: "90px" }}
+            />
+          </div>
         </div>
 
-        {/* 하단 탭바 — 화면안과 동일한 컴포넌트·위치. */}
+        {/* 하단 탭바 — 화면안과 동일한 컴포넌트·위치. Duo 레일이면 옆으로 선다. */}
+        {sideRail.rail ? (
+          <SideRail
+            state={sideRail}
+            showStatus={platform === "android" && chromeVisible}
+            tabs={[
+              { iconSrc: `${BASE}/nav/home.svg`, label: "홈", active: true },
+              { iconSrc: `${BASE}/nav/security.svg`, label: "경비" },
+              { iconSrc: `${BASE}/nav/video.svg`, label: "영상", onClick: goVideo },
+              { iconSrc: `${BASE}/nav/menu.svg`, label: "전체" },
+            ]}
+          />
+        ) : (
         <nav className="mx-auto mt-auto w-full border-t border-neutral-200 bg-white">
           <ul
             className="mx-auto grid w-full max-w-[480px] grid-cols-4 items-center"
@@ -870,10 +905,13 @@ export function Inner({
             <TabItem iconSrc={`${BASE}/nav/menu.svg`} label="전체" />
           </ul>
         </nav>
+        )}
       </div>
 
       {/* 하단 안드로이드 네비 — 다른 화면과 동일하게 실제 컴포넌트 사용. */}
-      <AndroidNav platform={platform} chromeVisible={chromeVisible} />
+      {!sideRail.rail && (
+        <AndroidNav platform={platform} chromeVisible={chromeVisible} />
+      )}
     </div>
   );
 }

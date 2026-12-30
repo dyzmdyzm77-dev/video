@@ -429,3 +429,12 @@ export const LANDSCAPE_BOTTOM_INSET = 22;
  *  (사용자 지정 2026-08-19: "제자리 확대모드 ... 위아래 마진 좀 20정도 더 줬으면").
  *  위쪽은 그만큼 내려오고 아래층은 그만큼 떠오른다. */
 export const IMMERSIVE_EXTRA_INSET = 20;
+
+/** iPhone Duo 오른쪽 레일 폭(px) — 상태바·탭바가 옆으로 서는 자리. 콘텐츠는 이만큼
+ *  좁아진다(접힘 466 → 382, 펼침 951 → 867). 실기기 스크린샷 실측(2026-12-30).
+ *  WIDE_BP·SIDE_PANEL_BP 는 여전히 '기기 폭'으로 본다 — 두 크기 모두 레일을 빼도
+ *  같은 구간이라 결과가 안 갈린다. 자세한 건 sideRail.tsx. */
+export const SIDE_RAIL_W = 84;
+
+/** Duo 바닥 여백(px) — iOS 홈 인디케이터 자리. 레일 탭 알약도 여기서 뜬다. */
+export const SIDE_RAIL_BOTTOM = 34;

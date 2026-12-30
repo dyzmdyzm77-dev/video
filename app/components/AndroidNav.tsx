@@ -1,5 +1,7 @@
 "use client";
 
+import { SIDE_RAIL_BOTTOM } from "./layoutRules";
+import { useSideRail } from "./sideRail";
 import { useDeviceWidth } from "./useDeviceWidth";
 
 // 안드로이드 시스템 하단 네비(디바이스 전체 폭). 3버튼은 한 번만 렌더해 재사용.
@@ -59,7 +61,17 @@ export default function AndroidNav({
   chromeVisible: boolean;
 }) {
   const w = useDeviceWidth();
+  const { duo } = useSideRail();
   if (platform !== "android" || !chromeVisible) return null;
+  // iPhone Duo 엔 이 버튼이 없다 — 홈 인디케이터 자리만 비운다.
+  if (duo) {
+    return (
+      <div
+        className="w-full flex-none bg-white"
+        style={{ height: `${SIDE_RAIL_BOTTOM}px` }}
+      />
+    );
+  }
 
   const taskbar = w >= 620;
   // 619→620 경계에서 전환이 트리거되도록, 전환 클래스는 619 이상에서만 붙인다.
