@@ -24,6 +24,8 @@
 /** 힌지 스프링 — 애플 제품 페이지의 열고 닫기와 같다(0.7초 · 튕김 없음). */
 const SPRING_W = (2 * Math.PI) / 0.7;
 const TURN_MS = 1150;
+/** 다 돌고 나서 진짜 화면으로 겹쳐 녹이는 시간. */
+const HANDOFF_MS = 160;
 /** 흐림을 나눠 그릴 겹(앱 px) — 반경을 매 프레임 바꾸면 느려서, 고정된 겹을 섞는다. */
 const BLUR_STEPS = [3, 9, 27, 81];
 /** 흐림이 시작되는 반경. 애플 셰이더의 밉 단계 L 이 대략 0.5 × 2^L px 이다. */
@@ -129,7 +131,11 @@ function readPose(frame: HTMLElement): Pose {
 
 /** 지금 화면의 복제본을 만드는 함수. 문서 루트의 값이 바뀌어도 모양이 안 변하게
  *  변수와, 루트 속성(data-punch)을 보는 상태바·카메라 구멍을 굳혀 둔다. */
-function snapshot(frame: HTMLElement): () => HTMLElement {
+type Make = (() => HTMLElement) & {
+  /** 복제본 안의 캔버스 순번 ↔ 진짜 화면에서 계속 재생 중인 영상. */
+  live: [number, HTMLVideoElement][];
+};
+function snapshot(frame: HTMLElement): Make {
   const root = document.documentElement;
   const master = frame.cloneNode(true) as HTMLElement;
   master.dataset.foldClone = "";
@@ -140,6 +146,7 @@ function snapshot(frame: HTMLElement): () => HTMLElement {
   const to = master.querySelectorAll<HTMLElement>("*");
   const scrolled: [number, number, number][] = [];
   const stills: HTMLCanvasElement[] = [];
+  const videos: [HTMLCanvasElement, HTMLVideoElement][] = [];
   from.forEach((el, i) => {
     if (el.scrollTop || el.scrollLeft)
       scrolled.push([i, el.scrollTop, el.scrollLeft]);
@@ -171,10 +178,11 @@ function snapshot(frame: HTMLElement): () => HTMLElement {
         still.style.cssText = to[i].style.cssText;
         to[i].replaceWith(still);
         stills.push(still);
+        if (live instanceof HTMLVideoElement) videos.push([still, live]);
       } catch {}
     }
   });
-  return () => {
+  const make = (() => {
     const copy = master.cloneNode(true) as HTMLElement;
     if (stills.length) {
       const all = master.querySelectorAll("canvas");
@@ -193,7 +201,10 @@ function snapshot(frame: HTMLElement): () => HTMLElement {
       });
     }
     return copy;
-  };
+  }) as Make;
+  const order = Array.from(master.querySelectorAll("canvas"));
+  make.live = videos.map(([cv, video]) => [order.indexOf(cv), video]);
+  return make;
 }
 
 const div = (parent: HTMLElement, css: string) => {
@@ -274,9 +285,25 @@ class Pane {
   readonly win: HTMLElement;
   private readonly sheets: HTMLElement[] = [];
   private readonly shade: HTMLElement;
+  private feeds: [HTMLCanvasElement, HTMLVideoElement][] = [];
+  /**
+   * 또렷한 장의 영상을 진짜 화면의 지금 장면으로 다시 그린다. 복제본은 찍은 순간에
+   * 멈춰 있어서, 그대로 두면 전환이 끝나 진짜 화면으로 바뀔 때 영상이 다른 장면으로
+   * 튄다(사용자 지적 2026-12-31: "접었다 펼쳤다 할 때 화면들이 깜빡깜빡"). 흐린 겹은
+   * 어차피 뭉개져 있어 그대로 둔다.
+   */
+  refresh() {
+    if (this.win.style.visibility !== "visible") return;
+    for (const [cv, video] of this.feeds) {
+      if (!video.isConnected || video.readyState < 2) continue;
+      try {
+        cv.getContext("2d")?.drawImage(video, 0, 0, cv.width, cv.height);
+      } catch {}
+    }
+  }
   constructor(
     stage: HTMLElement,
-    make: () => HTMLElement,
+    make: Make,
     pose: Pose,
     private readonly steps: number[],
   ) {
@@ -288,7 +315,12 @@ class Pane {
       const holder = r
         ? div(sheet, `inset:0;filter:blur(${r}px);will-change:transform`)
         : sheet;
-      holder.appendChild(make());
+      const copy = make();
+      holder.appendChild(copy);
+      if (!r) {
+        const cvs = copy.querySelectorAll("canvas");
+        this.feeds = make.live.map(([i, video]) => [cvs[i], video]);
+      }
       this.sheets.push(sheet);
     }
     this.shade = div(this.win, "inset:0");
@@ -397,25 +429,39 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
 
   let raf = 0;
   let done = false;
-  const finish = () => {
-    if (done) return;
-    done = true;
-    cancelAnimationFrame(raf);
-    clearTimeout(guard);
-    document.removeEventListener("visibilitychange", finish);
-    delete root.dataset.folding;
+  let fade = 0;
+  /** @param soft 다 돌고 끝난 경우 — 진짜 화면 위에서 잠깐 겹쳐 녹인다. 복제본과 진짜
+   *  화면은 영상 장면·잠깐 뜨는 조작 버튼 같은 게 조금씩 달라, 뚝 갈아끼우면 깜빡인다. */
+  const finish = (soft = false) => {
+    if (!done) {
+      done = true;
+      cancelAnimationFrame(raf);
+      clearTimeout(guard);
+      document.removeEventListener("visibilitychange", hard);
+      delete root.dataset.folding;
+      if (soft) {
+        // 그림자는 진짜 목업 것이 이어받는다 — 둘이 겹치면 잠깐 짙어진다.
+        shadow.style.display = "none";
+        stage.style.transition = `opacity ${HANDOFF_MS}ms linear`;
+        requestAnimationFrame(() => (stage.style.opacity = "0"));
+        fade = window.setTimeout(hard, HANDOFF_MS + 80);
+        return;
+      }
+    }
+    clearTimeout(fade);
     stage.remove();
-    finishCurrent = null;
+    if (finishCurrent === hard) finishCurrent = null;
   };
-  finishCurrent = finish;
+  const hard = () => finish();
+  finishCurrent = hard;
   // 탭이 가려지면 rAF 가 멈춘다 — 연출을 접고 바로 결과를 보여준다.
-  const guard = window.setTimeout(finish, 4000);
-  document.addEventListener("visibilitychange", finish);
+  const guard = window.setTimeout(hard, 4000);
+  document.addEventListener("visibilitychange", hard);
 
   let outer: Pane | null = null;
   let innerLeft: Pane | null = null;
   let innerRight: Pane | null = null;
-  const build = (make: () => HTMLElement, pose: Pose, isOuter: boolean) => {
+  const build = (make: Make, pose: Pose, isOuter: boolean) => {
     if (isOuter) outer = new Pane(coverSlot, make, pose, BLUR_STEPS);
     else {
       // 고정된 반쪽은 힌지 바로 옆 띠만 살짝 흐려진다 — 작은 겹 둘이면 된다.
@@ -546,7 +592,13 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
       };
       for (let i = 0; i < ring.length; i++) {
         const j = (i + 1) % ring.length;
+        // 힌지 쪽 옆면은 다른 반쪽에 가려 안 보인다 — 다 펴졌을 때 접힌 자리에 실선으로
+        // 비치지 않게 둥근 모서리(테)만 남긴다.
+        const hinge = nor[i][0] < -0.7 && nor[j][0] < -0.7;
+        // 반지름 0 인 모서리는 점이 겹친다 — 넓이 없는 조각이 실선으로 찍히지 않게 건너뛴다.
+        if (Math.hypot(ring[j][0] - ring[i][0], ring[j][1] - ring[i][1]) < 1e-3) continue;
         for (let k = 0; k + 1 < prof.length; k++) {
+          if (hinge && (!straight || (k >= K && k <= K + 5))) continue;
           const q = [grid[i][k], grid[j][k], grid[j][k + 1], grid[i][k + 1]];
           let nx = 0, ny = 0, nz = 0, X = 0, Y = 0, Z = 0;
           for (const c of q) {
@@ -695,12 +747,13 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
       return;
     }
     const now = liveFrame();
-    if (!now) return finish();
+    if (!now) return hard();
     const after = readPose(now);
     build(snapshot(now), after, !unfolding);
     const A = unfolding ? before : after;
     const B = unfolding ? after : before;
     let t0 = 0;
+    let frames = 0;
     const tick = (t: number) => {
       if (done) return;
       if (!t0) t0 = t;
@@ -708,7 +761,9 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
       const wt = (SPRING_W * (t - t0)) / 1000;
       const p = t - t0 >= TURN_MS ? 1 : 1 - (1 + wt) * Math.exp(-wt);
       draw(A, B, Math.PI * (unfolding ? p : 1 - p));
-      if (p >= 1) return finish();
+      // 영상은 세 프레임에 한 번 진짜 화면의 지금 장면으로 맞춘다.
+      if (++frames % 3 === 0) for (const pane of [outer, innerRight, innerLeft]) pane?.refresh();
+      if (p >= 1) return finish(true);
       raf = requestAnimationFrame(tick);
     };
     draw(A, B, start);

@@ -498,7 +498,7 @@ body {
      크기는 즉시 갈아끼운다. 비교 자리의 화면(.asis-frame 안)은 그대로 보인다. */
   html[data-folding="true"] body,
   html[data-folding="true"] .device-frame,
-  html[data-folding="true"] .app-safe-frame {
+  html[data-folding="true"] .app-safe-frame:not(.asis-frame .app-safe-frame) {
     transition: none;
   }
   html[data-folding="true"] :is(.device-frame, .device-ruler),
