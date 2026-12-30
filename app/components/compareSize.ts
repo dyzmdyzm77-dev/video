@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DEVICES, presetMmPerDp, punchFor } from "./devicePresets";
+import { DEVICES, presetMmPerDp, presetPunch } from "./devicePresets";
 import { COMPARE_SLOTS, type CompareSlot } from "./compareTarget";
 
 // ============================================================================
@@ -47,12 +47,14 @@ export function applyCompareSizes() {
       else root.style.setProperty(name, v);
     };
     if (!p) {
-      (["w", "h", "r", "m", "mmdp"] as const).forEach((k) => set(k, null));
+      (["w", "h", "r", "rh", "m", "mmdp"] as const).forEach((k) => set(k, null));
       return;
     }
     set("w", `${land ? p.h : p.w}px`);
     set("h", `${land ? p.w : p.h}px`);
     set("r", `${p.r}px`);
+    // 힌지 쪽 라운드 — 없는 기기도 r 로 채운다. 비워 두면 시안의 힌지 값이 새어 온다.
+    set("rh", `${p.rHinge ?? p.r}px`);
     set("m", `${p.m}px`);
     // 이 자리 기기의 '1dp 가 몇 mm 인가'. DeviceScaler 가 시안 밀도와 견줘
     // 자리 배율(--slot{n}-rel)을 만든다 — 비교하기도 기기 크기 기준이라
@@ -88,5 +90,5 @@ export function useCompareSize(slot: CompareSlot): number {
 /** 그 자리 목업에 뚫을 펀치홀 위치. 자리 해상도를 안 정했으면 null —
  *  그때는 문서 루트(html[data-punch])의 값을 그대로 쓴다. */
 export function punchForSlot(i: number): string | null {
-  return i >= 0 ? punchFor(DEVICES[i].w) : null;
+  return i >= 0 ? presetPunch(DEVICES[i]) : null;
 }

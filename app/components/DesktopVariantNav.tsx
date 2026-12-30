@@ -19,6 +19,7 @@ import {
   DEVICES,
   presetMmPerDp,
   presetName,
+  presetPunch,
   presetSize,
 } from "./devicePresets";
 import { downloadShot } from "./captureShot";
@@ -271,11 +272,12 @@ export default function DesktopVariantNav() {
     root.style.setProperty("--device-w", `${land ? d.h : d.w}px`);
     root.style.setProperty("--device-h", `${land ? d.w : d.h}px`);
     root.style.setProperty("--device-radius", `${d.r}px`);
+    root.style.setProperty("--device-radius-hinge", `${d.rHinge ?? d.r}px`);
     root.style.setProperty("--device-margin", `${d.m}px`);
     // 펀치홀 카메라 위치 — 실기기처럼 기기별로 다르다(CSS 가 참조).
     // 트라이폴드(1080): 오른쪽 / Fold 8(864): 왼쪽 열 영상 중앙 / 그 외: 상단 중앙.
-    root.dataset.punch =
-      d.w >= 1080 ? "trifold" : d.w >= 864 ? "fold8" : "center";
+    // iPhone Duo 는 프리셋에 따로 적혀 있다(접힘: 오른쪽 위 / 펼침: 안 보임).
+    root.dataset.punch = presetPunch(d);
     // 이름 있는 실기기(sub)는 고정 규격이라 드래그 리사이즈를 잠근다. 이름 없는
     // 제너릭 폭(360/480/620/780/1080)만 자유롭게 드래그할 수 있다(CSS 가 참조).
     root.dataset.deviceLocked = d.sub ? "true" : "false";
@@ -300,6 +302,7 @@ export default function DesktopVariantNav() {
     root.style.setProperty("--device-w", `${land ? h : w}px`);
     root.style.setProperty("--device-h", `${land ? w : h}px`);
     root.style.setProperty("--device-radius", `${r}px`);
+    root.style.setProperty("--device-radius-hinge", `${r}px`);
     root.style.setProperty("--device-margin", `${m}px`);
     root.dataset.punch =
       w >= 1080 ? "trifold" : w >= 864 ? "fold8" : "center";

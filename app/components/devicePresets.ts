@@ -15,6 +15,10 @@
 // 좌측 패널의 긴 라벨(label+sub)을 그대로 못 쓴다.
 // ============================================================================
 
+/** 카메라 구멍 위치(globals.css 의 data-punch). corner = 오른쪽 위 모서리(iPhone Duo
+ *  접힘), none = 안 보임(Duo 펼침 — 화면 밑 카메라라 켤 때만 드러난다). */
+export type PunchKind = "center" | "fold8" | "trifold" | "corner" | "none";
+
 export type DevicePreset = {
   w: number;
   h: number;
@@ -23,6 +27,11 @@ export type DevicePreset = {
   label: string;
   sub: string;
   chip: string;
+  /** 힌지 쪽 라운드(px). 접으면 한쪽 변이 힌지라 좌우 라운드가 다른 기기만 적는다 —
+   *  세로에서 왼쪽 위아래가 이 값, 오른쪽 위아래가 r 이다(눕히면 아래 변으로 간다). */
+  rHinge?: number;
+  /** 카메라 구멍 위치. 안 적으면 폭 구간으로 정한다(punchFor). */
+  punch?: PunchKind;
   /** 실기기 몸체 가로(mm) — '실제 사이즈로 보기'에서 목업을 실물 크기로 그릴 때
    *  쓴다. 목업 바깥 윤곽(w + 2·m)이 이 폭이 되도록 배율을 잡으므로, 화면이
    *  아니라 **몸체(베젤 포함)** 치수를 넣는다.
@@ -83,17 +92,18 @@ export const DEVICES: DevicePreset[] = [
   // 방식). App Store 스크린샷 규격 2853×2007 과 애플 디자인 키트가 이 값이고,
   // 1pt 의 물리 크기도 이래야 안팎이 0.166mm 로 같다.
   // 몸체 치수(애플 사양): 접힘 84.1×117.8mm · 펼침 164.6×117.8mm.
-  // 라운드(r)는 공개된 수치가 없어 폰 목업 값(45)을 쓴다.
+  // 라운드는 사용자 지정(2026-12-30): 접힘은 힌지 쪽(왼쪽 위아래) 12, 반대쪽 46.
+  // 펼치면 네 모서리가 전부 그 바깥쪽 모서리라 46 이다.
   // 베젤(m)은 공통 10 이 아니라 실물 두께다(사용자 지정 2026-12-30) — 10 이면
   // 실제 사이즈에서 화면이 실물보다 2~3% 커졌다. 이 값이면 화면은 0.5% 안,
   // 몸체 폭은 접힘 -1.5% · 펼침 0% 로 맞는다.
   {
-    w: 466, h: 678, r: 45, m: 18, label: "466px", sub: "iPhone Duo(접힘)",
-    chip: "Duo 접힘", mm: 84.1, mmH: 117.8,
+    w: 466, h: 678, r: 46, rHinge: 12, m: 18, label: "466px", sub: "iPhone Duo(접힘)",
+    chip: "Duo 접힘", mm: 84.1, mmH: 117.8, punch: "corner",
   },
   {
-    w: 951, h: 669, r: 45, m: 21, label: "951px", sub: "iPhone Duo(펼침)",
-    chip: "Duo 펼침", mm: 164.6, mmH: 117.8,
+    w: 951, h: 669, r: 46, m: 21, label: "951px", sub: "iPhone Duo(펼침)",
+    chip: "Duo 펼침", mm: 164.6, mmH: 117.8, punch: "none",
   },
 ];
 
@@ -120,5 +130,9 @@ export const presetName = (d: DevicePreset) => {
 };
 
 /** 펀치홀 카메라 위치 — 실기기처럼 폭 구간으로 갈린다(globals.css 가 참조). */
-export const punchFor = (w: number) =>
+export const punchFor = (w: number): PunchKind =>
   w >= 1080 ? "trifold" : w >= 864 ? "fold8" : "center";
+
+/** 프리셋의 카메라 구멍 위치 — 기기가 따로 정했으면 그것, 아니면 폭 구간. */
+export const presetPunch = (d: DevicePreset): PunchKind =>
+  d.punch ?? punchFor(d.w);

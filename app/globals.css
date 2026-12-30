@@ -389,6 +389,23 @@ body {
       padding-left 0.22s ease,
       padding-bottom 0.22s ease;
   }
+  /* 모서리별 라운드. 보통은 넷 다 --device-radius 지만, 접은 iPhone Duo 처럼 한 변이
+     힌지면 그쪽 두 모서리만 --device-radius-hinge 다. 세로에선 왼쪽 위아래, 반시계로
+     눕히면(-90°) 그 변이 아래로 가서 아래 좌우가 된다(펀치홀과 같은 규칙).
+     오른쪽 위는 어느 쪽에서도 힌지가 아니라 변수가 없다. */
+  .device-frame,
+  .app-safe-frame,
+  .asis-frame,
+  .asis-screen {
+    --r-bl: var(--device-radius-hinge, var(--device-radius, 45px));
+    --r-tl: var(--r-bl);
+    --r-br: var(--device-radius, 45px);
+  }
+  html[data-landscape="true"]
+    :is(.device-frame, .app-safe-frame, .asis-frame, .asis-screen) {
+    --r-tl: var(--device-radius, 45px);
+    --r-br: var(--r-bl);
+  }
   /* 모든 프리셋 공용 CSS 베젤 — 앱 화면보다 사방 margin 만큼 큰 라운드 프레임.
      예전 SVG 목업(380×800 이미지)은 폭을 늘리면 두께·하이라이트가 함께 늘어나
      어색했는데, CSS 는 폭이 어떻게 변해도 베젤 두께(4px)가 일정하다.
@@ -412,7 +429,7 @@ body {
       translate(calc(-1 * var(--device-margin, 10px)), 0);
     width: calc(var(--device-w, 360px) + var(--device-margin, 10px) * 2);
     height: calc(var(--device-h, 780px) + var(--device-margin, 10px) * 2);
-    border-radius: var(--device-radius, 44px);
+    border-radius: var(--r-tl) var(--device-radius, 45px) var(--r-br) var(--r-bl);
     background: #2a2a2a;
     box-shadow:
       0 20px 60px rgba(0, 0, 0, 0.25),
@@ -438,7 +455,8 @@ body {
     content: "";
     position: absolute;
     inset: 4px;
-    border-radius: calc(var(--device-radius, 44px) - 4px);
+    border-radius: calc(var(--r-tl) - 4px) calc(var(--device-radius, 45px) - 4px)
+      calc(var(--r-br) - 4px) calc(var(--r-bl) - 4px);
     background: #000000;
     transition: border-radius 0.22s ease;
   }
@@ -449,7 +467,8 @@ body {
     overflow: hidden;
     /* 검정 외곽선은 목업/프레임이 대신하므로 제거. 안쪽 화면은 베젤보다 7px 작은
        라운드로 베젤과 동심원을 이룬다(360: 45-7=38 로 기존과 동일). */
-    border-radius: calc(var(--device-radius, 45px) - 7px);
+    border-radius: calc(var(--r-tl) - 7px) calc(var(--device-radius, 45px) - 7px)
+      calc(var(--r-br) - 7px) calc(var(--r-bl) - 7px);
     /* 목업과 동일 배율로 축소. 왼쪽아래 모서리 기준(origin left bottom)이라 배율·
        크기가 변해도 왼쪽·바닥이 고정되고 오른쪽/위로만 커진다. */
     transform-origin: left bottom;
@@ -1249,14 +1268,17 @@ body {
     --dev1-h: var(--slot1-h, var(--device-h, 780px));
     --dev1-m: var(--slot1-m, var(--device-margin, 10px));
     --dev1-r: var(--slot1-r, var(--device-radius, 45px));
+    --dev1-rh: var(--slot1-rh, var(--device-radius-hinge, var(--dev1-r)));
     --dev2-w: var(--slot2-w, var(--device-w, 360px));
     --dev2-h: var(--slot2-h, var(--device-h, 780px));
     --dev2-m: var(--slot2-m, var(--device-margin, 10px));
     --dev2-r: var(--slot2-r, var(--device-radius, 45px));
+    --dev2-rh: var(--slot2-rh, var(--device-radius-hinge, var(--dev2-r)));
     --dev3-w: var(--slot3-w, var(--device-w, 360px));
     --dev3-h: var(--slot3-h, var(--device-h, 780px));
     --dev3-m: var(--slot3-m, var(--device-margin, 10px));
     --dev3-r: var(--slot3-r, var(--device-radius, 45px));
+    --dev3-rh: var(--slot3-rh, var(--device-radius-hinge, var(--dev3-r)));
     /* 자리별 배율 — 시안 배율에 '상대 밀도'를 곱한다.
        비교하기도 결국 기기 크기를 나란히 보는 것이라(사용자 지정 2026-09-04:
        "비교하기도 결국은 디바이스 사이즈 기준으로 봐야지"), 자리마다 1 CSS px
@@ -1300,7 +1322,7 @@ body {
     transform-origin: 0 100%;
     transform: scale(var(--device-scale, 1));
     padding: var(--device-margin, 10px);
-    border-radius: var(--device-radius, 45px);
+    border-radius: var(--r-tl) var(--device-radius, 45px) var(--r-br) var(--r-bl);
     /* 목업(베젤)은 시안 .device-frame 과 완전히 동일하게 — 몸체 #2A2A2A +
        안쪽 4겹 흰색 하이라이트 + (아래 ::after)로 inset 4px 검정 면. */
     background: #2a2a2a;
@@ -1339,11 +1361,11 @@ body {
       var(--device-bottom-pad, 40px) - var(--dev1-m) * var(--dev1-scale)
     );
     padding: var(--dev1-m);
-    border-radius: var(--dev1-r);
     --device-w: var(--dev1-w);
     --device-h: var(--dev1-h);
     --device-margin: var(--dev1-m);
     --device-radius: var(--dev1-r);
+    --device-radius-hinge: var(--dev1-rh);
   }
   /* 3개 비교의 가장 바깥 자리 — 시안 왼쪽으로 두 칸(자리 1 의 왼쪽). */
   html[data-compare="true"] .asis-frame--2 {
@@ -1353,11 +1375,11 @@ body {
       var(--device-bottom-pad, 40px) - var(--dev2-m) * var(--dev2-scale)
     );
     padding: var(--dev2-m);
-    border-radius: var(--dev2-r);
     --device-w: var(--dev2-w);
     --device-h: var(--dev2-h);
     --device-margin: var(--dev2-m);
     --device-radius: var(--dev2-r);
+    --device-radius-hinge: var(--dev2-rh);
   }
 
   /* 4개 비교의 가장 바깥 자리 — 시안 왼쪽으로 세 칸(자리 2 의 왼쪽). */
@@ -1368,11 +1390,11 @@ body {
       var(--device-bottom-pad, 40px) - var(--dev3-m) * var(--dev3-scale)
     );
     padding: var(--dev3-m);
-    border-radius: var(--dev3-r);
     --device-w: var(--dev3-w);
     --device-h: var(--dev3-h);
     --device-margin: var(--dev3-m);
     --device-radius: var(--dev3-r);
+    --device-radius-hinge: var(--dev3-rh);
   }
 
   /* ── As Is 단독 보기 ──────────────────────────────────────────────────
@@ -1396,7 +1418,8 @@ body {
     content: "";
     position: absolute;
     inset: 4px;
-    border-radius: calc(var(--device-radius, 45px) - 4px);
+    border-radius: calc(var(--r-tl) - 4px) calc(var(--device-radius, 45px) - 4px)
+      calc(var(--r-br) - 4px) calc(var(--r-bl) - 4px);
     background: #000000;
     z-index: 0;
     transition: border-radius 0.22s ease;
@@ -1440,7 +1463,8 @@ body {
     flex-direction: column;
     width: var(--device-w, 360px);
     height: var(--device-h, 780px);
-    border-radius: calc(var(--device-radius, 45px) - 7px);
+    border-radius: calc(var(--r-tl) - 7px) calc(var(--device-radius, 45px) - 7px)
+      calc(var(--r-br) - 7px) calc(var(--r-bl) - 7px);
     overflow: hidden;
     background: #ffffff;
     color: #000000;
@@ -2135,4 +2159,49 @@ html[data-landscape="true"] .asis-frame[data-punch="fold8"] .punch-hole {
   top: auto;
   bottom: 75%;
   transform: translateY(50%);
+}
+
+/* iPhone Duo 접힘 — 오른쪽 위 모서리에 지름 36(사용자 지정 2026-12-30: 실제 위치).
+   애플 베젤 이미지의 구멍이 가로 400.3~436.3 · 세로 29.7~65.7(466×678 기준)이라
+   위·오른쪽에서 똑같이 29.7 이다. 그래서 눕혀도(오른쪽 → 위, 위 → 왼쪽) 값이 같다. */
+html[data-punch="corner"] .punch-hole,
+.asis-frame[data-punch="corner"] .punch-hole {
+  left: auto;
+  right: 29.7px;
+  top: 29.7px;
+  bottom: auto;
+  width: 36px;
+  height: 36px;
+  transform: none;
+}
+html[data-landscape="true"][data-punch="corner"] .punch-hole,
+html[data-landscape="true"] .asis-frame[data-punch="corner"] .punch-hole {
+  left: 29.7px;
+  right: auto;
+  top: 29.7px;
+  bottom: auto;
+  transform: none;
+}
+/* 시안만 Duo 접힘이고 비교 자리는 다른 기기로 못 박은 경우 — 구멍 크기를 되돌린다. */
+.asis-frame[data-punch]:not([data-punch="corner"]) .punch-hole {
+  width: 16px;
+  height: 16px;
+}
+/* iPhone Duo 펼침 — 화면 밑 카메라라 켤 때만 드러난다. 지우지 않고 투명하게만 둔다:
+   이 점이 시스템 바 토글 버튼을 겸한다. */
+html[data-punch="none"] .punch-hole,
+.asis-frame[data-punch="none"] .punch-hole {
+  opacity: 0;
+}
+.asis-frame[data-punch]:not([data-punch="none"]) .punch-hole {
+  opacity: 1;
+}
+/* Duo 접힘은 구멍이 상태바(27)보다 아래(29.7~65.7)라 헤더 오른쪽 알약을 덮는다 —
+   실기기의 safe area 처럼 내용을 그 아래로 내린다(알약 윗변이 구멍 밑으로 간다). */
+html[data-punch="corner"] .status-bar,
+.asis-frame[data-punch="corner"] .status-bar {
+  margin-bottom: 17px;
+}
+.asis-frame[data-punch]:not([data-punch="corner"]) .status-bar {
+  margin-bottom: 0;
 }
