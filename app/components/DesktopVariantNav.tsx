@@ -20,6 +20,7 @@ import {
   presetMmPerDp,
   presetName,
   presetPunch,
+  presetRadii,
   presetSize,
 } from "./devicePresets";
 import { downloadShot } from "./captureShot";
@@ -271,8 +272,11 @@ export default function DesktopVariantNav() {
     }
     root.style.setProperty("--device-w", `${land ? d.h : d.w}px`);
     root.style.setProperty("--device-h", `${land ? d.w : d.h}px`);
-    root.style.setProperty("--device-radius", `${d.r}px`);
-    root.style.setProperty("--device-radius-hinge", `${d.rHinge ?? d.r}px`);
+    const radii = presetRadii(d);
+    root.style.setProperty("--device-radius", `${radii.outer}px`);
+    root.style.setProperty("--device-radius-hinge", `${radii.outerHinge}px`);
+    root.style.setProperty("--screen-radius", `${radii.screen}px`);
+    root.style.setProperty("--screen-radius-hinge", `${radii.screenHinge}px`);
     root.style.setProperty("--device-margin", `${d.m}px`);
     // 펀치홀 카메라 위치 — 실기기처럼 기기별로 다르다(CSS 가 참조).
     // 트라이폴드(1080): 오른쪽 / Fold 8(864): 왼쪽 열 영상 중앙 / 그 외: 상단 중앙.
@@ -303,6 +307,8 @@ export default function DesktopVariantNav() {
     root.style.setProperty("--device-h", `${land ? w : h}px`);
     root.style.setProperty("--device-radius", `${r}px`);
     root.style.setProperty("--device-radius-hinge", `${r}px`);
+    root.style.setProperty("--screen-radius", `${r - 7}px`);
+    root.style.setProperty("--screen-radius-hinge", `${r - 7}px`);
     root.style.setProperty("--device-margin", `${m}px`);
     root.dataset.punch =
       w >= 1080 ? "trifold" : w >= 864 ? "fold8" : "center";

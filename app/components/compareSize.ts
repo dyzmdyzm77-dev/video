@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DEVICES, presetMmPerDp, presetPunch } from "./devicePresets";
+import { DEVICES, presetMmPerDp, presetPunch, presetRadii } from "./devicePresets";
 import { COMPARE_SLOTS, type CompareSlot } from "./compareTarget";
 
 // ============================================================================
@@ -47,14 +47,17 @@ export function applyCompareSizes() {
       else root.style.setProperty(name, v);
     };
     if (!p) {
-      (["w", "h", "r", "rh", "m", "mmdp"] as const).forEach((k) => set(k, null));
+      (["w", "h", "r", "rh", "rs", "rsh", "m", "mmdp"] as const).forEach((k) => set(k, null));
       return;
     }
     set("w", `${land ? p.h : p.w}px`);
     set("h", `${land ? p.w : p.h}px`);
-    set("r", `${p.r}px`);
-    // 힌지 쪽 라운드 — 없는 기기도 r 로 채운다. 비워 두면 시안의 힌지 값이 새어 온다.
-    set("rh", `${p.rHinge ?? p.r}px`);
+    const radii = presetRadii(p);
+    set("r", `${radii.outer}px`);
+    // 힌지 쪽·화면 라운드 — 따로 없는 기기도 채운다. 비워 두면 시안 값이 새어 온다.
+    set("rh", `${radii.outerHinge}px`);
+    set("rs", `${radii.screen}px`);
+    set("rsh", `${radii.screenHinge}px`);
     set("m", `${p.m}px`);
     // 이 자리 기기의 '1dp 가 몇 mm 인가'. DeviceScaler 가 시안 밀도와 견줘
     // 자리 배율(--slot{n}-rel)을 만든다 — 비교하기도 기기 크기 기준이라
