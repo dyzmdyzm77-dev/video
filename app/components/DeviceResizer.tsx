@@ -91,14 +91,15 @@ export default function DeviceResizer() {
   } | null>(null);
 
   // 드래그 영역(오른쪽·아래·모서리)과 상단 치수 눈금자를 현재 프레임 위치에 맞춘다.
-  const position = () => {
+  // 프레임이 아직 문서에 없으면 아무것도 못 맞추고 false 를 돌려준다.
+  const position = (): boolean => {
     // 시안(메인) 프레임만 잡는다. 홈 화면(/home)에선 As Is 패널도 같은 홈 컴포넌트를
     // 재사용해 .app-safe-frame 이 하나 더 생기는데, 그건 .asis-frame 안에 있으므로
     // 건너뛴다(안 그러면 눈금자·핸들이 As Is 쪽으로 튄다).
     const frame = Array.from(
       document.querySelectorAll(".app-safe-frame"),
     ).find((el) => !el.closest(".asis-frame"));
-    if (!frame) return;
+    if (!frame) return false;
     const box = frame.getBoundingClientRect();
     const right = rightRef.current;
     const bottom = bottomRef.current;
@@ -142,6 +143,7 @@ export default function DeviceResizer() {
       }
       ruler.style.top = `${box.top - margin * scale - RULER_GAP}px`;
     }
+    return true;
   };
 
   // 배율/패널 전환은 트랜지션(0.22s)으로 움직이므로 잠깐 프레임마다 재배치.
@@ -155,13 +157,25 @@ export default function DeviceResizer() {
   };
 
   useEffect(() => {
-    position();
+    // 시안 페이지는 Suspense 안이라 이 이펙트보다 늦게 붙을 수 있다. 그때 그냥
+    // 끝내면 다시 맞출 계기(resize 등)가 없어 눈금자가 기기 아래에 남는다 —
+    // 프레임이 나타날 때까지 지켜보다가 맞추고 바로 끊는다.
+    let waiting: MutationObserver | null = null;
+    if (!position()) {
+      waiting = new MutationObserver(() => {
+        if (!position()) return;
+        waiting?.disconnect();
+        burst();
+      });
+      waiting.observe(document.body, { childList: true, subtree: true });
+    }
     const onEvt = () => burst();
     window.addEventListener("resize", onEvt);
     window.addEventListener("devicechange", onEvt);
     window.addEventListener("devicecustom", onEvt);
     window.addEventListener("comparechange", onEvt);
     return () => {
+      waiting?.disconnect();
       window.removeEventListener("resize", onEvt);
       window.removeEventListener("devicechange", onEvt);
       window.removeEventListener("devicecustom", onEvt);
