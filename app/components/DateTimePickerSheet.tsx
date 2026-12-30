@@ -11,6 +11,7 @@ import {
   SPACE,
   TYPE,
 } from "./designTokens";
+import { useSheetBottomInset } from "./sideRail";
 
 // ============================================================================
 // '날짜, 시간 선택' 바텀시트 — 모든 안과 클라우드 이벤트 화면이 같이 쓴다
@@ -36,8 +37,8 @@ const MONTH_ROW_W = 320;
 /** 시간 휠 한 줄 — 글자 줄높이(32×1.3) + 간격 32. */
 const WHEEL_ROW = 74;
 /** 시트가 놓인 화면이 이보다 낮으면 간격과 칸을 줄인다(접힘 가로 · 가로로 눕힌 폰).
- *  시안 높이는 554, 여섯 줄짜리 달이면 598 이다. */
-const COMPACT_BELOW = 610;
+ *  시안 높이는 554, 여섯 줄짜리 달이면 598 이고 시트는 화면의 95% 까지 쓴다. */
+const COMPACT_BELOW = 630;
 
 const midnight = (ms: number) => {
   const d = new Date(ms);
@@ -62,6 +63,7 @@ export default function DateTimePickerSheet({
   onClose: () => void;
   onApply: (ms: number) => void;
 }) {
+  const bottomInset = useSheetBottomInset();
   const [tab, setTab] = useState<Tab>("date");
   const [today, setToday] = useState(() => midnight(Date.now()));
   const [day, setDay] = useState(() => midnight(Date.now()));
@@ -167,7 +169,10 @@ export default function DateTimePickerSheet({
           borderTopLeftRadius: `${BOTTOM_SHEET.radiusTop}px`,
           borderTopRightRadius: `${BOTTOM_SHEET.radiusTop}px`,
           paddingTop: `${padY}px`,
-          paddingBottom: `${padY}px`,
+          // 낮은 화면은 인디케이터 자리가 있으면 그 위로 8 만 띄운다.
+          paddingBottom: compact
+            ? `max(${padY}px, calc(${SPACE.s8}px + ${bottomInset}))`
+            : `calc(${padY}px + ${bottomInset})`,
           transform: open ? "translateY(0%)" : "translateY(100%)",
           // 닫혔을 땐 그림자를 끈다: 시트 윗변이 화면 하단에 걸쳐 shadow-2xl 이
           // 화면 안쪽 하단 가장자리로 새어 올라오는 걸 막는다.

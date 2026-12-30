@@ -2,6 +2,7 @@
 
 import { BASE } from "../basePath";
 import { BOTTOM_SHEET, OPTION_ROW } from "./designTokens";
+import { useSheetBottomInset } from "./sideRail";
 
 // ============================================================================
 // 하나만 고르는 바텀시트 — 디자인시스템 Bottom Sheet(Footer=None)
@@ -34,6 +35,7 @@ export default function OptionSheet({
   onClose: () => void;
   onPick: (key: string) => void;
 }) {
+  const bottomInset = useSheetBottomInset();
   return (
     <div
       className="pointer-events-none absolute inset-0 z-30"
@@ -56,7 +58,7 @@ export default function OptionSheet({
           borderTopLeftRadius: `${BOTTOM_SHEET.radiusTop}px`,
           borderTopRightRadius: `${BOTTOM_SHEET.radiusTop}px`,
           paddingTop: `${BOTTOM_SHEET.paddingTop}px`,
-          paddingBottom: `${BOTTOM_SHEET.paddingBottom}px`,
+          paddingBottom: `calc(${BOTTOM_SHEET.paddingBottom}px + ${bottomInset})`,
           transform: open ? "translateY(0%)" : "translateY(100%)",
           // 닫혔을 땐 그림자를 끈다 — 시트 윗변이 화면 하단에 걸쳐 그림자가
           // 화면 안쪽으로 새어 올라온다(DateTimePickerSheet 와 같은 이유).

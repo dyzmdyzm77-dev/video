@@ -260,6 +260,15 @@ export function duoTabBottom(s: SideRailState, systemBar: boolean): string {
   return systemBar ? `${SIDE_RAIL_BOTTOM}px` : "0px";
 }
 
+/** 바텀시트 바닥에 더 비울 홈 인디케이터 자리 — 시트마다 원래 아래 여백에 더한다
+ *  (사용자 지정 2026-12-31: "IOS는 하단 영역 더 있지않나? 인디케이터바?"). Duo 는
+ *  시트가 화면 맨 바닥까지 내려가 버튼이 인디케이터에 붙었다. 일반 아이폰은 프레임이
+ *  이미 비우고(.app-safe-frame), 안드로이드는 시스템 버튼 위에서 끝나므로 0 이다. */
+export function useSheetBottomInset(): string {
+  const s = useSideRail();
+  return s.rail ? `${SIDE_RAIL_BOTTOM}px` : duoTabBottom(s, true);
+}
+
 /** 맨 위 헤더(장소명 · 홍길동) 위 여백. 목업은 가짜 시스템 바를 켜면 16 인데, 실기기는
  *  가짜 바가 없어 0 이 돼 Duo 에서 화면이 통째로 16 올라붙었다(사용자 지정 2026-12-30:
  *  "프로토타입에 보여지는 간격이랑 기기에서 보여지는거랑 달라"). Duo 는 늘 16 을 둔다 —

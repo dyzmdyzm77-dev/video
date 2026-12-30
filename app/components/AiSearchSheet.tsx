@@ -1,6 +1,7 @@
 "use client";
 
 import { BASE } from "../basePath";
+import { useSheetBottomInset } from "./sideRail";
 
 // 딤 오른쪽 아래 AI 버튼을 누르면 뜨는 바텀시트.
 // 겉모습·동작(배경 딤, 아래에서 올라오기, 닫기)은 더보기(MoreSheet)·시안 목록
@@ -25,6 +26,7 @@ export default function AiSearchSheet({
   open: boolean;
   onClose: () => void;
 }) {
+  const bottomInset = useSheetBottomInset();
   return (
     <div
       className="pointer-events-none absolute inset-0 z-40"
@@ -45,6 +47,7 @@ export default function AiSearchSheet({
         }`}
         style={{
           bottom: 0,
+          paddingBottom: bottomInset,
           height: "80%",
           borderTopLeftRadius: "10px",
           borderTopRightRadius: "10px",

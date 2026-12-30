@@ -52,6 +52,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
   접힘은 늘, 펼침은 가로일 때만이고 펼침 세로는 하단 탭 그대로다. 안드로이드 하단
   버튼은 안 그린다. 레일은 콘텐츠 컬럼 밖의 **흰 칸**이다. 다만 바텀시트의 딤은 레일까지
   덮고, 접힘 세로에선 시트도 화면 폭을 다 채운다 — 시트는 `SheetLayer` 안에 둘 것.
+  시트 아래 여백엔 `useSheetBottomInset()`(홈 인디케이터 34)을 더한다.
   판정·그리기는 `app/components/sideRail.tsx` 하나고, 적용은
   A-4 · A-4(수정01) · 홈이다(숨긴 안과 `AsIsPanel` 은 하단 탭 그대로).
   실제 Duo 도 같은 파일이 판정한다. **웹은 iOS 가 뗀 오른쪽 띠(시계·와이파이)에 못

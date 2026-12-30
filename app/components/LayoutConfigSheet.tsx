@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { BASE } from "../basePath";
 import { BOTTOM_SHEET, COLOR, PRIMITIVE, RADIUS, SPACE, TYPE } from "./designTokens";
 import { GRID_LAYOUT_OPTIONS, type GridOrient } from "./layoutRules";
+import { useSheetBottomInset } from "./sideRail";
 
 // ============================================================================
 // '화면 구성' 시트 — 배치 그림을 눌러 고른다
@@ -52,6 +53,7 @@ export default function LayoutConfigSheet({
   /** 고를 때마다 즉시 호출 — 화면이 바로 따라온다. */
   onPreview: (counts: OrientCounts) => void;
 }) {
+  const bottomInset = useSheetBottomInset();
   const landscape = only === "landscape";
   const thumb = THUMB[only];
   const base = GRID_LAYOUT_OPTIONS[only];
@@ -98,7 +100,7 @@ export default function LayoutConfigSheet({
           backgroundColor: BOTTOM_SHEET.bg,
           borderTopLeftRadius: `${BOTTOM_SHEET.radiusTop}px`,
           borderTopRightRadius: `${BOTTOM_SHEET.radiusTop}px`,
-          padding: `${SPACE.s20}px`,
+          padding: `${SPACE.s20}px ${SPACE.s20}px calc(${SPACE.s20}px + ${bottomInset})`,
           transform: open ? "translateY(0%)" : "translateY(100%)",
           // 닫혔을 땐 그림자를 끈다 — 시트 윗변이 화면 하단에 걸쳐 그림자가
           // 화면 안쪽으로 새어 올라온다(OptionSheet 와 같은 이유).

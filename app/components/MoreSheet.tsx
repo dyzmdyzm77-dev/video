@@ -1,6 +1,7 @@
 "use client";
 
 import { BASE } from "../basePath";
+import { useSheetBottomInset } from "./sideRail";
 
 // 딤의 '더보기'(⋮)를 누르면 뜨는 바텀시트.
 // 겉모습·동작(배경 딤, 아래에서 올라오기, 닫기)은 시안 목록 시트(VariantPicker)와
@@ -26,6 +27,7 @@ export default function MoreSheet({
   open: boolean;
   onClose: () => void;
 }) {
+  const bottomInset = useSheetBottomInset();
   return (
     <div
       className="pointer-events-none absolute inset-0 z-40"
@@ -46,6 +48,7 @@ export default function MoreSheet({
         }`}
         style={{
           bottom: 0,
+          paddingBottom: bottomInset,
           borderTopLeftRadius: "10px",
           borderTopRightRadius: "10px",
           transform: open ? "translateY(0%)" : "translateY(100%)",
