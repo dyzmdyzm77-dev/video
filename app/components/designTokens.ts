@@ -82,12 +82,13 @@ export const SPACE = {
   s16: 16,
   s20: 20,
   s24: 24,
+  s32: 32,
   s40: 40,
 } as const;
 
 /** Foundation V2 타이포. line-height 는 130% 한 값만 쓴다(140% 는 본문 단락용). */
 export const TYPE = {
-  size: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, xxl: 20 },
+  size: { xs: 10, sm: 12, md: 14, lg: 16, xl: 18, xxl: 20, x3l: 24, x4l: 32 },
   weight: { regular: 400, medium: 500, bold: 700 },
   /** line-height/130 */ leading: 1.3,
 } as const;
