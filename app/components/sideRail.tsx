@@ -123,7 +123,8 @@ const AXIS_RIGHT = 47.7;
 
 /** 감쇠 스프링을 CSS linear() 로 — 살짝 넘쳤다 돌아온다. */
 const SPRING = (() => {
-  const zeta = 0.62;
+  // 0.62(8% 넘침)는 많이 튕겨 0.72(4%)로 줄였다(사용자 지정 2026-12-30).
+  const zeta = 0.72;
   const w = 13;
   const wd = w * Math.sqrt(1 - zeta * zeta);
   const pts = Array.from({ length: 31 }, (_, i) => {
