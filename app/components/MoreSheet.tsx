@@ -41,7 +41,7 @@ export default function MoreSheet({
       />
       {/* 시트 */}
       <div
-        className={`absolute inset-x-0 mx-auto w-full max-w-[480px] flex max-h-[90%] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
+        className={`absolute left-0 right-[var(--sheet-right,0px)] mx-auto w-full max-w-[480px] flex max-h-[90%] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
           open ? "pointer-events-auto" : ""
         }`}
         style={{

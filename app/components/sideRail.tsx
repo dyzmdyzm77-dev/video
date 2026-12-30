@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { readCompareSize } from "./compareSize";
 import { DEVICES, type RailKind } from "./devicePresets";
 import { useDeviceScope, type DeviceScope } from "./deviceScope";
-import { LANDSCAPE_EVENT } from "./deviceRotate";
+import { LANDSCAPE_EVENT, setBarDimmed } from "./deviceRotate";
 import { isRealDuo, near } from "./realDuo";
 import { SIDE_RAIL_BOTTOM, SIDE_RAIL_W } from "./layoutRules";
 import { readDeviceWide } from "./useDeviceWidth";
@@ -42,6 +43,8 @@ export type SideRailState = {
   strip: boolean;
   /** 레일 배치는 쓰되 탭은 안 그리는가(실제 Duo — 띠에 가려진 셈 친다). */
   hidden: boolean;
+  /** 바텀시트가 레일까지 화면 폭을 다 채우는가(접힘 세로). SheetLayer 가 본다. */
+  fullSheet: boolean;
   /** 실제 Duo 인가 — 시계·와이파이는 iOS 가 그리므로 안 그린다. */
   real: boolean;
 };
@@ -58,6 +61,7 @@ const NONE: SideRailState = {
   compact: false,
   strip: false,
   hidden: false,
+  fullSheet: false,
   real: false,
 };
 
@@ -100,7 +104,8 @@ function readRealRail(): SideRailState {
   const h = window.innerHeight;
   const base = { ...NONE, duo: true, real: true, compact: h < 500 };
   const inset = readInsetRight();
-  if (inset >= 60) return { ...base, rail: true, strip: true, width: inset };
+  if (inset >= 60)
+    return { ...base, rail: true, strip: true, width: inset, fullSheet: w < 600 && h > w };
   // 가로인가 — 창 크기와 미디어쿼리 둘 중 하나라도 가로면 가로다. 홈 화면 앱은 뜬 직후
   // 창 크기가 잠깐 세로 값으로 들어올 수 있다.
   const wide = w > h || window.matchMedia("(orientation: landscape)").matches;
@@ -134,6 +139,7 @@ export function readSideRail(scope: DeviceScope = 0): SideRailState {
     duo: true,
     compact: kind === "always" && wide,
     rail: kind === "always" || wide,
+    fullSheet: kind === "always" && !wide,
     camera: kind === "always" ? (wide ? "content" : "rail") : null,
   };
 }
@@ -198,6 +204,52 @@ export function sideRailColumn(s: SideRailState): React.CSSProperties {
 export function sideRailFrame(s: SideRailState): React.CSSProperties | undefined {
   if (!s.real) return undefined;
   return s.strip ? { paddingBottom: 0, paddingRight: 0 } : { paddingBottom: 0 };
+}
+
+/** 바텀시트를 담는 층. 보통은 있던 자리(콘텐츠 컬럼 안)에 그대로 그리고, 레일이 화면
+ *  안에 서는 Duo 에선 프레임 전체로 옮겨 딤이 레일(시계·탭)까지 덮게 한다(사용자 지정
+ *  2026-12-31: "그쪽도 딤처리 되면 좋겠는데"). 시트 폭은 자세마다 다르다:
+ *   · 접힘 세로 — 레일까지 화면 폭을 다 채운다("접혔을때, 바텀시트 그냥 다 채워줘").
+ *   · 그 밖 — 최대 480 이라 원래대로 콘텐츠 컬럼 가운데에 둔다(--sheet-right).
+ *  실기기의 띠는 웹 바깥이라 시트가 못 덮는다(웹 폭 382 는 원래 다 채운다). 딤은 띠
+ *  배경색으로 흉내 낸다(setBarDimmed). */
+export function SheetLayer({
+  open,
+  children,
+}: {
+  /** 안의 시트 중 하나라도 떠 있는가. */
+  open: boolean;
+  children: React.ReactNode;
+}) {
+  const s = useSideRail();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const frame = s.rail && s.width > 0 ? anchor?.closest(".app-safe-frame") : null;
+  const dimStrip = open && s.real && s.hidden;
+  useEffect(() => {
+    if (!dimStrip) return;
+    setBarDimmed(true);
+    return () => setBarDimmed(false);
+  }, [dimStrip]);
+  return (
+    <>
+      <span ref={setAnchor} hidden />
+      {frame
+        ? createPortal(
+            <div
+              className="pointer-events-none absolute inset-0 z-50 overflow-hidden"
+              style={
+                {
+                  "--sheet-right": s.fullSheet ? "0px" : `${s.width}px`,
+                } as React.CSSProperties
+              }
+            >
+              {children}
+            </div>,
+            frame,
+          )
+        : children}
+    </>
+  );
 }
 
 /** 하단 탭바로 나오는 Duo(사파리 접힘 · 펼침 세로)에서 탭바 아래에 둘 홈 인디케이터

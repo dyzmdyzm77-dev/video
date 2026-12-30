@@ -35,13 +35,27 @@ export const DEVICE_ROTATE_EVENT = "devicerotaterequest";
 // 사용자는 '홈 화면에 추가'(standalone)로 쓰고, 홈화면 앱은 이 값을 상태바
 // 배경에 쓴다. html 배경도 같이 맞춘다 — body(100svh) 바깥은 캔버스(html
 // 배경)가 칠한다. 데스크톱 미리보기는 목업 배경이 따로 있으니 안 건드린다.
+let barLandscape = false;
+let barDimmed = false;
+
+/** 바텀시트가 떠 있는 동안 상태바 쪽도 딤 색으로(실제 Duo). iOS 의 오른쪽 띠엔 딤을
+ *  못 그리지만 띠를 페이지 배경색으로 칠해 주므로, 흰 바탕에 검정 50% 딤을 얹은 색을
+ *  배경에 준다(사용자 지정 2026-12-31: "그쪽도 딤처리 되면 좋겠는데, 지금 상태바 쪽은
+ *  딤도 안되고"). 실기기에서 실제로 어두워지는지는 아직 확인 전이다. */
+export function setBarDimmed(on: boolean) {
+  if (barDimmed === on) return;
+  barDimmed = on;
+  setBarColor(barLandscape);
+}
+
 export function setBarColor(landscape?: boolean) {
+  barLandscape = !!landscape;
   if (typeof document === "undefined") return;
   // 상태바 색을 상태에 맞춘다(사용자 지정: "12px 흰색을 넣을 게 아니라 상태바
   // 색을 바꿔야지"). 확대·가로(검은 영상 화면)는 검정, 세로 보통 화면은 흰색.
   // 사파리는 theme-color 를 무시하지만 홈화면 앱은 이 값을 상태바에 쓴다 —
   // 사용자는 홈화면 추가로 쓰고 있다.
-  const color = landscape ? "#000000" : "#ffffff";
+  const color = landscape ? "#000000" : barDimmed ? "#808080" : "#ffffff";
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (!meta) {
     meta = document.createElement("meta");

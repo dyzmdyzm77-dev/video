@@ -47,7 +47,7 @@ export default function OptionSheet({
         onClick={onClose}
       />
       <div
-        className={`absolute inset-x-0 mx-auto flex w-full max-w-[480px] flex-col shadow-2xl transition-transform duration-300 ease-out ${
+        className={`absolute left-0 right-[var(--sheet-right,0px)] mx-auto flex w-full max-w-[480px] flex-col shadow-2xl transition-transform duration-300 ease-out ${
           open ? "pointer-events-auto" : ""
         }`}
         style={{

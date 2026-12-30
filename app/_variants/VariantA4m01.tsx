@@ -60,6 +60,7 @@ import SideRail, {
   headerTopGap,
   sideRailFrame,
   sideRailColumn,
+  SheetLayer,
   useSideRail,
 } from "../components/sideRail";
 import {
@@ -1449,6 +1450,15 @@ export default function VariantA4({
       )}
       </div>
 
+      <SheetLayer
+        open={
+          sheetOpen ||
+          moreOpen ||
+          aiOpen ||
+          variantPickerOpen ||
+          (dateTimeOpen && !cloudEventScreen)
+        }
+      >
       <DateTimePickerSheet
         open={dateTimeOpen && !cloudEventScreen}
         initialMs={playbackMs ?? now?.getTime() ?? Date.now()}
@@ -1490,6 +1500,7 @@ export default function VariantA4({
         platform={platform}
         onClose={() => setVariantPickerOpen(false)}
       />
+      </SheetLayer>
 
       {/* 하단 탭바 — 라이브·녹화 모드 모두에서 표시. Duo 레일이면 컬럼 밖 흰 칸에 서고,
           아래엔 홈 인디케이터 자리만 남는다. */}

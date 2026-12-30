@@ -17,6 +17,7 @@ import {
 import EventKindChip from "./EventKindChip";
 import ModeChipToggle from "./ModeChipToggle";
 import OptionSheet from "./OptionSheet";
+import { SheetLayer } from "./sideRail";
 import { EVENT_KINDS, TIMELINE_EVENTS, type EventKind } from "./timelineEvents";
 
 // ============================================================================
@@ -629,6 +630,7 @@ export default function CloudEventScreen({
 
       {/* 계약처·카메라·감지유형 고르기 — 칩을 누르면 뜬다. 고르는 즉시 닫히고
           목록이 따라간다(검색을 다시 누를 필요 없다). */}
+      <SheetLayer open={siteOpen || camOpen || kindOpen || pickOpen}>
       <OptionSheet
         open={siteOpen}
         title="계약처"
@@ -677,6 +679,7 @@ export default function CloudEventScreen({
           setPickOpen(false);
         }}
       />
+      </SheetLayer>
     </div>
   );
 }
