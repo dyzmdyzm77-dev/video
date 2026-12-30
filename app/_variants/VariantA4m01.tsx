@@ -11,6 +11,7 @@
 // 아니라 딤 버튼 생김새의 이름이고, 복사본이라 같은 생김새를 쓴다.
 
 import { BASE } from "../basePath";
+import CameraListSkeleton from "../components/CameraListSkeleton";
 import { readScreenState, writeScreenState } from "../components/screenState";
 import { usePlaybackSync } from "../components/playbackSync";
 import {
@@ -45,6 +46,13 @@ import EmptyCamLogo, { isEmptyCam } from "../components/EmptyCamLogo";
 import EventCardFace, { formatEventTime } from "../components/EventCardFace";
 import EventKindChip from "../components/EventKindChip";
 import { useEventThumbs } from "../components/eventThumbs";
+import {
+  MotionEventRow,
+  MotionKindChip,
+  MotionKindFilter,
+  MotionKindSheet,
+  type MotionKind,
+} from "../components/MotionEventParts";
 import VariantPicker from "../components/VariantPicker";
 import { VARIANT_LABEL } from "../components/variantRoute";
 import LayoutConfigSheet from "../components/LayoutConfigSheet";
@@ -552,6 +560,9 @@ export default function VariantA4({
   // 배속(부호 포함): 1=기본, 2/4/16=빨리감기, 음수=되감기. 타임라인 진행 속도에 반영.
   const [playbackRate, setPlaybackRate] = useState(1);
   const [dateTimeOpen, setDateTimeOpen] = useState(false);
+  // 움직임 감지 리스트의 유형 필터. 시트가 화면 층(SheetLayer)에 떠야 해서 여기서 든다.
+  const [motionKind, setMotionKind] = useState<MotionKind>("all");
+  const [motionKindOpen, setMotionKindOpen] = useState(false);
   const [gridLoading, setGridLoading] = useState(false);
   const [videoLoading, setVideoLoading] = useState(false);
   const toggleChrome = () => setChromeVisible((v) => !v);
@@ -1137,8 +1148,8 @@ export default function VariantA4({
                           // 규칙) — 그림은 그대로고 클릭만 통과시킨다.
                           className={
                             mode === "recording"
-                              ? "pointer-events-auto rounded-full"
-                              : "pointer-events-none rounded-full"
+                              ? "dim-icon-clock pointer-events-auto rounded-full"
+                              : "dim-icon-clock pointer-events-none rounded-full"
                           }
                           onClick={
                             mode === "recording"
@@ -1180,7 +1191,7 @@ export default function VariantA4({
             </div>
           }
           auxHidden={playerFocus}
-          // 화면 캡처 토스트 — 세로와 같은 문구를 가로 정중앙에 띄운다.
+          // 화면 캡처 토스트 — 세로와 같은 문구. 자리는 LandscapeVideo 가 잡는다.
           overlayToast={captureToast ? "현재 화면이 캡처 되었어요" : null}
           overlayToastKey={captureToastKey}
           centerControls={
@@ -1434,6 +1445,8 @@ export default function VariantA4({
           timelineVisible={timelineVisible}
           onToggleTimeline={toggleTimeline}
           onOpenDateTime={() => setDateTimeOpen(true)}
+          motionKind={motionKind}
+          onOpenMotionKind={() => setMotionKindOpen(true)}
           videoLoading={videoLoading}
           playbackMs={playbackMs}
           setPlaybackMs={setPlaybackMs}
@@ -1456,9 +1469,19 @@ export default function VariantA4({
           moreOpen ||
           aiOpen ||
           variantPickerOpen ||
+          motionKindOpen ||
           (dateTimeOpen && !cloudEventScreen)
         }
       >
+      <MotionKindSheet
+        open={motionKindOpen}
+        value={motionKind}
+        onClose={() => setMotionKindOpen(false)}
+        onPick={(k) => {
+          setMotionKind(k);
+          setMotionKindOpen(false);
+        }}
+      />
       <DateTimePickerSheet
         open={dateTimeOpen && !cloudEventScreen}
         initialMs={playbackMs ?? now?.getTime() ?? Date.now()}
@@ -1944,6 +1967,8 @@ function ExpandedView({
   timelineVisible = true,
   onToggleTimeline,
   onOpenDateTime,
+  motionKind,
+  onOpenMotionKind,
   videoLoading,
   playbackMs,
   setPlaybackMs,
@@ -1971,6 +1996,9 @@ function ExpandedView({
   timelineVisible?: boolean;
   onToggleTimeline?: () => void;
   onOpenDateTime: () => void;
+  /** 움직임 감지 리스트의 유형 필터와, 그걸 고르는 시트 열기. */
+  motionKind: MotionKind;
+  onOpenMotionKind: () => void;
   videoLoading: boolean;
   playbackMs: number | null;
   setPlaybackMs: (
@@ -2971,6 +2999,8 @@ function ExpandedView({
           setPlaybackMs={setPlaybackMs}
           cameraSrc={cam.src}
           wide={listWide}
+          kind={motionKind}
+          onOpenKind={onOpenMotionKind}
         />
       ) : (
       <div
@@ -3009,7 +3039,10 @@ function ExpandedView({
         </div>
       </div>
       )}
-      <CameraListSkeleton visible={videoLoading} />
+      <CameraListSkeleton
+        visible={videoLoading}
+        layout={listWide ? "row" : "grid"}
+      />
       </div>
     </>
   );
@@ -3027,6 +3060,8 @@ function ExpandedView({
           // 이 패널의 카메라 목록은 좌우 16(px-4)이다.
           inset={16}
           thumbW={SIDE_MOTION_THUMB_W}
+          kind={motionKind}
+          onOpenKind={onOpenMotionKind}
         />
       ) : (
         <div
@@ -3043,7 +3078,7 @@ function ExpandedView({
           )}
         </div>
       )}
-      <CameraListSkeleton visible={videoLoading} />
+      <CameraListSkeleton visible={videoLoading} layout="panel" />
     </div>
   );
 
@@ -3101,7 +3136,8 @@ function ExpandedView({
 //
 // 한 줄에 넣는 건 셋뿐 — 유형(칩) · 카메라 명 · 날짜 시간(사용자 지정). 유형을
 // 칩으로 세운 건 훑을 때 이상 상황(넘어짐·폭행)만 눈에 걸리게 하려는 것으로,
-// 썸네일 위 EventKindChip 과 같은 규칙(움직임=무채색, 그 외=빨강)이다.
+// 움직임은 파랑, 그 외는 빨강이다. 칩·세로 줄·유형 필터는 A-4(수정01)와 같이 쓰는
+// MotionEventParts.tsx 에 있다(Figma 36784:106542, 사용자 지정 2026-12-31).
 //
 // 방향은 카메라 목록을 따른다(wide) — 같은 영역을 두 탭이 나눠 쓰므로 기준이
 // 갈리면 안 된다. 가로 한 줄이면 카드가 옆으로, 세로 2열이면 위아래로 쌓인다.
@@ -3114,6 +3150,8 @@ function MotionEventList({
   wide = false,
   inset = 20,
   thumbW = 96,
+  kind = "all",
+  onOpenKind,
 }: {
   playbackMs: number | null;
   setPlaybackMs: (v: number | null) => void;
@@ -3128,6 +3166,10 @@ function MotionEventList({
   inset?: number;
   /** 세로 목록의 썸네일 폭(px). 좁은 오른쪽 패널만 줄여 쓴다. */
   thumbW?: number;
+  /** 유형 필터. 세로 목록에만 건다 — 가로 카드 줄엔 필터를 놓을 자리가 없다. */
+  kind?: MotionKind;
+  /** 유형 고르는 시트 열기. 안 넘기면 필터 줄을 안 그린다. */
+  onOpenKind?: () => void;
 }) {
   const eventThumbs = useEventThumbs();
   const dragScroll = useDragScroll();
@@ -3145,6 +3187,7 @@ function MotionEventList({
   useEffect(() => {
     setCutoff(Date.now());
   }, [dayStart]);
+  const only = wide || !onOpenKind ? "all" : kind;
   const rows = useMemo(() => {
     // 지난 날이면 그 날 끝까지, 오늘이면 지금까지(아직 안 온 시각은 녹화가 없다).
     const until = Math.min(cutoff, dayStart + 86400000);
@@ -3154,11 +3197,12 @@ function MotionEventList({
       const ev = TIMELINE_EVENTS[i];
       const ms = dayStart + ev.at * 1000;
       if (ms > until) continue;
+      if (only !== "all" && ev.kind !== only) continue;
       out.push({ ms, dur: ev.dur, kind: ev.kind });
       if (out.length >= MOTION_LIST_MAX) break;
     }
     return out;
-  }, [dayStart, cutoff]);
+  }, [dayStart, cutoff, only]);
   // 지금 재생 중인 이벤트 하나. 구간(ms ~ ms+dur)이 서로 겹치므로 각 줄이 따로
   // 판정하면 둘이 같이 켜진다 — 여기서 하나만 골라 한 줄만 켠다.
   const activeMs = useMemo(() => {
@@ -3234,9 +3278,12 @@ function MotionEventList({
   // 항목을 직접 눌렀을 때도 여기로 들어온다(onClick 의 centerOn 과 목적지가
   // 같아 두 번 불러도 결과는 하나다).
   const openedRef = useRef(false);
+  // 유형을 바꾸면 목록이 통째로 바뀐다 — 맨 위(최신)로 돌려놓고, 재생 중인 줄이
+  // 남아 있으면 아래 효과가 그 자리로 옮긴다.
   useEffect(() => {
     openedRef.current = false;
-  }, [wide]);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [wide, only]);
   useEffect(() => {
     if (activeMs === null) return;
     const first = !openedRef.current;
@@ -3257,39 +3304,9 @@ function MotionEventList({
       window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeMs, wide]);
+  }, [activeMs, wide, only]);
 
-  // 유형 칩 — 세로 줄과 가로 카드(썸네일 없는 흰 면)가 같은 걸 쓴다. 예전엔
-  // 가로 쪽이 공용 EventCardFace 라 유형이 아예 안 보였다(사용자 지적 2026-08-27:
-  // "세로는 칩이 있는데 가로는 칩도 없고 시간만 뜬다").
-  // 크기는 카메라 목록 타일 안 이름 라벨과 같은 높이 17 · 글자 10 이고, 라운드도
-  // 이 화면 공통 4 다. 이상 상황(넘어짐·폭행)만 빨강 — 썸네일 위 EventKindChip 과
-  // 같은 규칙이라 훑을 때 눈이 같은 것에 걸린다. 그림 위가 아니라 흰 바탕에
-  // 얹히므로 색만 다르다(회색 바탕 + 진회색).
-  const kindChip = (kind: EventKind) => {
-    const alert = kind !== "움직임";
-    return (
-      <span
-        className="inline-flex flex-none items-center self-start leading-none"
-        style={{
-          height: "17px",
-          padding: "0 6px",
-          // 유형 칩만 완전한 알약이다(사용자 지정 2026-08-31) — 타일·썸네일·시각
-          // 라벨의 4px 규칙에서 일부러 빼낸 것으로, 훑을 때 이상 상황(넘어짐·폭행)이
-          // 모서리 모양으로도 구분되게 한다.
-          borderRadius: "999px",
-          fontSize: "12px",
-          fontWeight: 600,
-          color: alert ? "#FFFFFF" : "#595959",
-          backgroundColor: alert ? "#E2202D" : "#F1F1F1",
-        }}
-      >
-        {kind}
-      </span>
-    );
-  };
-
-  return (
+  const list = (
     <div
       ref={scrollRef}
       className={
@@ -3361,7 +3378,7 @@ function MotionEventList({
                     className="pointer-events-none absolute"
                     style={{ left: "3px", top: "3px" }}
                   >
-                    {kindChip(r.kind)}
+                    <MotionKindChip kind={r.kind} />
                   </span>
                 </>
               ) : (
@@ -3371,7 +3388,7 @@ function MotionEventList({
                 // 넘어짐·폭행이 묻히고 날짜도 없었다. 크기는 그대로라 목록 타일과
                 // 여전히 같다.
                 <div
-                  className="flex h-full w-full flex-col justify-center gap-[8px]"
+                  className="flex h-full w-full flex-col justify-center gap-[4px]"
                   style={{
                     backgroundColor: active ? "#F2F7FF" : "#FFFFFF",
                     border: active ? "2px solid #1D6CEB" : "1px solid #D9D9D9",
@@ -3380,7 +3397,7 @@ function MotionEventList({
                     paddingRight: "4px",
                   }}
                 >
-                  {kindChip(r.kind)}
+                  <MotionKindChip kind={r.kind} />
                   <span
                     suppressHydrationWarning
                     className="whitespace-nowrap leading-none"
@@ -3430,81 +3447,58 @@ function MotionEventList({
           );
         }
         return (
-          <button
+          <MotionEventRow
             key={r.ms}
-            data-ms={r.ms}
-            type="button"
-            onClick={() => {
+            ms={r.ms}
+            kind={r.kind}
+            active={active}
+            inset={inset}
+            onPick={() => {
               setPlaybackMs(r.ms);
               centerOn(r.ms);
             }}
-            className="flex flex-none items-center gap-3 text-left"
-            style={{
-              // 세로는 카드가 아니라 구분선으로 나눈 줄이다. 마지막 줄에도 선을
-              // 남긴다 — 목록이 스크롤 중이면 아래가 더 있다는 표시가 되고, 끝까지
-              // 왔을 땐 영역 바닥에 붙어 안 보인다.
-              //
-              // 좌우 여백은 줄이 갖는다(컨테이너가 아니라) — 그래야 썸네일이 카메라
-              // 목록 타일과 같은 선에서 시작하고(사용자 지정 2026-08-26), 구분선은
-              // 테두리라 그 여백 밖까지 끝에서 끝까지 간다.
-              // 줄 높이는 74 로 못 박는다(사용자 지정 2026-08-31). 예전엔 안쪽
-              // 여백(8+8)과 썸네일(96×54)이 더해진 값이라 썸네일을 빼는 저장
-              // 방식(NVR)에선 줄이 얇아졌다 — 두 경우가 같은 높이여야 한다.
-              height: "74px",
-              paddingTop: "8px",
-              paddingBottom: "8px",
-              paddingLeft: `${inset}px`,
-              paddingRight: `${inset}px`,
-              borderBottom: "1px solid #EBEBEB",
-              backgroundColor: active ? "rgba(29,108,235,0.06)" : undefined,
-            }}
-          >
-            {/* 썸네일 — 카메라 목록 타일과 같은 16:9 · 같은 4px 라운드.
-                썸네일을 못 뽑는 기기 설정(eventThumbs)에선 아예 빼고 글자만 남긴다 —
-                유형·카메라·시각이 이미 다 적혀 있어 빈 회색 박스가 필요 없다. */}
-            {eventThumbs && (
-              <div
-                className="relative flex-none overflow-hidden bg-neutral-900"
-                style={{
-                  width: `${thumbW}px`,
-                  aspectRatio: "16 / 9",
-                  borderRadius: "4px",
-                }}
-              >
-                <FrozenImage
-                  src={cameraSrc}
-                  alt=""
-                  className="absolute inset-0 h-full w-full"
-                  style={{ objectFit: "cover" }}
-                />
-              </div>
-            )}
-            {/* 유형(칩) · 날짜 시간 — 카메라 명은 뺐다(사용자 지정 2026-08-26).
-                단일 화면이라 어차피 지금 보고 있는 카메라 하나뿐이다. */}
-            <div className="flex min-w-0 flex-col justify-center gap-[8px]">
-              {kindChip(r.kind)}
-              <span
-                suppressHydrationWarning
-                // 날짜 시간 — 11 → 12 → 14(사용자 지정 2026-08-31). 위 유형 칩(10)보다
-                // 커서, 줄에서 먼저 읽히는 건 언제 찍힌 것인가가 된다.
-                // 칩과의 간격도 3 → 8(같은 날) — 글자가 커진 만큼 붙어 보였다.
-                // 한 줄에 안 들어가면(오른쪽 패널 + 썸네일) 날짜와 시각 사이에서만 접힌다.
-                className="flex flex-wrap gap-x-[4px] gap-y-[4px] whitespace-nowrap text-[14px] leading-none"
-                style={{ color: "#8C8C8C" }}
-              >
-                {formatEventStamp(r.ms)
-                  .split(" ")
-                  .map((t) => (
-                    <span key={t} suppressHydrationWarning>
-                      {t}
-                    </span>
-                  ))}
-              </span>
-            </div>
-          </button>
+            // 썸네일은 뽑을 수 있는 저장 방식(클라우드)에서만 — 카메라 목록 타일과
+            // 같은 16:9 · 4px 라운드 · 같은 파란 선택 테두리다.
+            thumb={
+              eventThumbs ? (
+                <span
+                  className="relative flex-none overflow-hidden bg-neutral-900"
+                  style={{
+                    width: `${thumbW}px`,
+                    aspectRatio: "16 / 9",
+                    borderRadius: "4px",
+                  }}
+                >
+                  <FrozenImage
+                    src={cameraSrc}
+                    alt=""
+                    className="absolute inset-0 h-full w-full"
+                    style={{ objectFit: "cover" }}
+                  />
+                  {active && (
+                    <span
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        boxShadow: "inset 0 0 0 2px #1D6CEB",
+                        borderRadius: "4px",
+                      }}
+                    />
+                  )}
+                </span>
+              ) : undefined
+            }
+          />
         );
       })}
     </div>
+  );
+  return (
+    <>
+      {!wide && onOpenKind && (
+        <MotionKindFilter value={kind} inset={inset} onOpen={onOpenKind} />
+      )}
+      {list}
+    </>
   );
 }
 
@@ -5733,35 +5727,6 @@ function LandscapeSidePanel({
         </div>
       )}
     </div>
-    </div>
-  );
-}
-
-function CameraListSkeleton({ visible }: { visible: boolean }) {
-  if (!visible) return null;
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 z-20 flex flex-col overflow-hidden bg-white px-5"
-      aria-hidden
-    >
-      <div
-        className="skeleton-shimmer rounded"
-        style={{
-          width: "80px",
-          height: "16px",
-          marginTop: "12px",
-          marginBottom: "12px",
-        }}
-      />
-      <div className="grid grid-cols-2 gap-2">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div
-            key={i}
-            className="skeleton-shimmer aspect-video"
-            style={{ borderRadius: "4px" }}
-          />
-        ))}
-      </div>
     </div>
   );
 }

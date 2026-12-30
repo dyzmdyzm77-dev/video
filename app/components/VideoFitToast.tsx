@@ -36,7 +36,7 @@ export function useVideoFit(
   return { fit, cycle, toast, toastKey };
 }
 
-/** 알약 모양 — 두 배치가 공유한다(다른 토스트: 탐색·화면 캡처와 같은 규칙). */
+/** 알약 모양 — 다른 토스트(탐색·화면 캡처)와 같은 규칙. */
 const PILL: React.CSSProperties = {
   height: "32px",
   padding: "0 16px",
@@ -46,45 +46,26 @@ const PILL: React.CSSProperties = {
 };
 
 /**
- * 토스트. 기본은 영역 하단에서 20px 위, 가운데 — 부모가 position:relative 여야 한다.
- *
- * inline 이면 위치를 안 잡고 알약만 그린다 — 자리는 감싼 쪽이 정한다.
- * 가로(확대) 화면이 이걸 써서 화면 정중앙에 놓는다(사용자 지정 2026-08-18:
- * "가로에서 토스트 팝업 나오는 위치 기준이 이상한데, 디바이스 센터에 맞춰야지").
+ * 토스트. 영역 하단에서 20px 위, 가운데 — 부모가 position:relative(또는 absolute)여야
+ * 한다. 세로·가로(확대)가 같은 자리를 쓴다.
  */
 export function VideoFitToast({
   text,
   toastKey,
-  inline,
 }: {
   text: string | null;
   toastKey?: number;
-  inline?: boolean;
 }) {
   if (!text) return null;
-  const label = (
-    <span style={{ color: "#FFFFFF", fontSize: "14px", fontWeight: 500 }}>
-      {text}
-    </span>
-  );
-  if (inline) {
-    return (
-      <div
-        key={toastKey}
-        className="toast-rise pointer-events-none flex w-fit items-center justify-center"
-        style={PILL}
-      >
-        {label}
-      </div>
-    );
-  }
   return (
     <div
       key={toastKey}
       className="toast-slide-up pointer-events-none absolute left-1/2 z-20 flex items-center justify-center"
       style={{ ...PILL, bottom: "20px", transform: "translateX(-50%)" }}
     >
-      {label}
+      <span style={{ color: "#FFFFFF", fontSize: "14px", fontWeight: 500 }}>
+        {text}
+      </span>
     </div>
   );
 }

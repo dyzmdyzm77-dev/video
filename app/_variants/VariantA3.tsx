@@ -4,6 +4,7 @@
 // 아직 내용 차이는 라벨("A-3안")뿐 — 여기서부터 갈라 나간다.
 
 import { BASE } from "../basePath";
+import CameraListSkeleton from "../components/CameraListSkeleton";
 import { readScreenState, writeScreenState } from "../components/screenState";
 import { usePlaybackSync } from "../components/playbackSync";
 import {
@@ -2607,7 +2608,10 @@ function ExpandedView({
         </div>
       </div>
       )}
-      <CameraListSkeleton visible={videoLoading} />
+      <CameraListSkeleton
+        visible={videoLoading}
+        layout={listWide ? "row" : "grid"}
+      />
       </div>
     </>
   );
@@ -2640,7 +2644,7 @@ function ExpandedView({
           )}
         </div>
       )}
-      <CameraListSkeleton visible={videoLoading} />
+      <CameraListSkeleton visible={videoLoading} layout="panel" />
     </div>
   );
 
@@ -5336,35 +5340,6 @@ function LandscapeSidePanel({
         </div>
       )}
     </div>
-    </div>
-  );
-}
-
-function CameraListSkeleton({ visible }: { visible: boolean }) {
-  if (!visible) return null;
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 z-20 flex flex-col overflow-hidden bg-white px-5"
-      aria-hidden
-    >
-      <div
-        className="skeleton-shimmer rounded"
-        style={{
-          width: "80px",
-          height: "16px",
-          marginTop: "12px",
-          marginBottom: "12px",
-        }}
-      />
-      <div className="grid grid-cols-2 gap-2">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div
-            key={i}
-            className="skeleton-shimmer aspect-video"
-            style={{ borderRadius: "4px" }}
-          />
-        ))}
-      </div>
     </div>
   );
 }

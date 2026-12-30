@@ -373,7 +373,7 @@ export default function LandscapeVideo({
   // 들 수도 있어 문구를 한쪽에서만 가져올 수가 없다. 그래서 '값이 바뀌면 띄운다'
   // 로 잡는다 — 어느 쪽이 들고 있든 같은 자리에서 같이 뜬다.
   // 첫 렌더는 건너뛴다(세로에서 고른 맞춤을 들고 들어오는 것뿐이라 알릴 게 없다).
-  // 화면 정중앙 토스트 — 화면 맞춤 문구와 줌 배율이 같이 쓴다.
+  // 토스트 — 화면 맞춤 문구와 줌 배율이 같이 쓴다.
   const [centerToast, setCenterToast] = useState<string | null>(null);
   const [centerToastKey, setCenterToastKey] = useState(0);
   const centerToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1049,6 +1049,8 @@ export default function LandscapeVideo({
     <div
       ref={shellRef}
       className="relative h-full w-full select-none"
+      // 토스트가 떠 있는 동안 같은 자리의 현재 시각 알약을 숨긴다(globals.css).
+      data-toast={(overlayToast ?? centerToast) ? "" : undefined}
       // 브라우저가 제스처를 가져가지 않게 한다. 이 화면은 스크롤할 게 없고,
       // 안 막으면 긋는 순간 pointercancel 이 와서 위아래·좌우 판정이 다 죽는다.
       style={{ touchAction: "none" }}
@@ -1127,13 +1129,12 @@ export default function LandscapeVideo({
       }}
     >
       {children}
-      {/* 화면 맞춤 토스트 — 화면(디바이스) 정중앙(사용자 지정 2026-08-18:
-          "디바이스 센터에 맞춰야지"). 세로는 영역 하단에서 20 인데, 가로는 아래가
-          시간바·아이콘 줄로 꽉 차 기준이 애매했다. 딤 층이 아니라 껍데기에 두므로
-          딤이 꺼져 있어도 뜬다 — 맞춤 버튼을 누른 직후라 딤은 보통 떠 있다. */}
-      <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+      {/* 토스트(화면 맞춤 · 줌 배율 · 캡처) — 세로와 같은 공통 위치다: 영역 하단에서
+          20px 위, 좌우 가운데(사용자 지적 2026-12-31: "확대 된 화면에서 토스트팝업 왜
+          한가운데서 떠??", "원래 정해진 위치 있잖아"). 딤 층이 아니라 껍데기에 두므로
+          딤이 꺼져 있어도 뜬다. */}
+      <div className="pointer-events-none absolute inset-0 z-30" data-landscape-toast="">
         <VideoFitToast
-          inline
           text={overlayToast ?? centerToast}
           toastKey={overlayToast ? overlayToastKey : centerToastKey}
         />
