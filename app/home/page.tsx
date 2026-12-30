@@ -7,7 +7,7 @@ import AndroidNav from "../components/AndroidNav";
 import SideRail, {
   readSideRail,
   sideRailFrame,
-  sideRailPadding,
+  sideRailColumn,
   useSideRail,
 } from "../components/sideRail";
 import { readDeviceWidth } from "../components/useDeviceWidth";
@@ -630,22 +630,23 @@ export function Inner({
 
   return (
     <div
-      className="app-safe-frame h-full w-full flex flex-col items-center bg-white"
+      className="app-safe-frame relative h-full w-full flex flex-col items-center bg-white"
       style={sideRailFrame(sideRail)}
     >
+      {/* 펀치홀 카메라 점 — Android 환경에서 시스템 바가 보일 때만. 누르면 토글.
+          프레임 직속이다 — Duo 는 구멍이 컬럼 밖 레일에 걸린다. */}
+      {platform === "android" && chromeVisible && (
+        <button
+          type="button"
+          aria-label="시스템 바 토글"
+          onClick={() => setChromeVisible((v) => !v)}
+          className="punch-hole"
+        />
+      )}
       <div
         className="relative flex min-h-0 flex-1 w-full flex-col overflow-hidden"
-        style={{ backgroundColor: "#EDF0F5", ...sideRailPadding(sideRail) }}
+        style={{ backgroundColor: "#EDF0F5", ...sideRailColumn(sideRail) }}
       >
-        {/* 펀치홀 카메라 점 — Android 환경에서 시스템 바가 보일 때만. 누르면 토글. */}
-        {platform === "android" && chromeVisible && (
-          <button
-            type="button"
-            aria-label="시스템 바 토글"
-            onClick={() => setChromeVisible((v) => !v)}
-            className="punch-hole"
-          />
-        )}
         {/* 안드로이드 상태바 — Android 환경에서만. 배경은 홈 화면과 동일 톤. */}
         {platform === "android" && chromeVisible && !sideRail.rail && (
           <div
@@ -859,10 +860,9 @@ export function Inner({
             단일(480)/2단(700) 상한을 헤더·콘텐츠와 맞춰 콘텐츠 오른쪽 끝(종 아이콘
             라인)을 따라간다. */}
         <div
-          className="pointer-events-none absolute left-0 z-10"
+          className="pointer-events-none absolute inset-x-0 z-10"
           style={{
-            // 레일이 서면 탭바가 아래에 없다 — 홈 인디케이터 위 · 레일 왼쪽으로.
-            right: sideRail.rail ? `${sideRail.width}px` : 0,
+            // 레일이 서면 탭바가 아래에 없다 — 홈 인디케이터 위로.
             bottom: sideRail.rail ? `${SIDE_RAIL_BOTTOM - 20}px` : "60px",
             height: 0,
           }}
@@ -882,18 +882,7 @@ export function Inner({
         </div>
 
         {/* 하단 탭바 — 화면안과 동일한 컴포넌트·위치. Duo 레일이면 옆으로 선다. */}
-        {sideRail.rail ? (
-          <SideRail
-            state={sideRail}
-            showStatus={platform === "android" && chromeVisible}
-            tabs={[
-              { iconSrc: `${BASE}/nav/home.svg`, label: "홈", active: true },
-              { iconSrc: `${BASE}/nav/security.svg`, label: "경비" },
-              { iconSrc: `${BASE}/nav/video.svg`, label: "영상", onClick: goVideo },
-              { iconSrc: `${BASE}/nav/menu.svg`, label: "전체" },
-            ]}
-          />
-        ) : (
+        {!sideRail.rail && (
         <nav className="mx-auto mt-auto w-full border-t border-neutral-200 bg-white">
           <ul
             className="mx-auto grid w-full max-w-[480px] grid-cols-4 items-center"
@@ -913,7 +902,18 @@ export function Inner({
       </div>
 
       {/* 하단 안드로이드 네비 — 다른 화면과 동일하게 실제 컴포넌트 사용. */}
-      {!sideRail.rail && (
+      {sideRail.rail ? (
+        <SideRail
+          state={sideRail}
+          showStatus={platform === "android" && chromeVisible}
+          tabs={[
+            { iconSrc: `${BASE}/nav/home.svg`, label: "홈", active: true },
+            { iconSrc: `${BASE}/nav/security.svg`, label: "경비" },
+            { iconSrc: `${BASE}/nav/video.svg`, label: "영상", onClick: goVideo },
+            { iconSrc: `${BASE}/nav/menu.svg`, label: "전체" },
+          ]}
+        />
+      ) : (
         <AndroidNav platform={platform} chromeVisible={chromeVisible} />
       )}
     </div>

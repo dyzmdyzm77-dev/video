@@ -57,7 +57,7 @@ import { useDimSync } from "../components/dimSync";
 import AndroidNav from "../components/AndroidNav";
 import SideRail, {
   sideRailFrame,
-  sideRailPadding,
+  sideRailColumn,
   useSideRail,
 } from "../components/sideRail";
 import {
@@ -1303,7 +1303,7 @@ export default function VariantA4({
         봤는데 안 어울렸다(사용자 지정 2026-09-03: "그냥 흰색으로 해줘"). */}
     <div
       className="relative flex min-h-0 flex-1 w-full flex-col overflow-hidden bg-white"
-      style={sideRailPadding(sideRail)}
+      style={sideRailColumn(sideRail)}
     >
       {/* 안드로이드 상태바 — Android 환경에서만 */}
       {platform === "android" && chromeVisible && !sideRail.rail && (
@@ -1484,25 +1484,13 @@ export default function VariantA4({
         onClose={() => setVariantPickerOpen(false)}
       />
 
-      {/* 하단 탭바 — 라이브·녹화 모드 모두에서 표시. Duo 레일이면 옆으로 서고,
+      {/* 하단 탭바 — 라이브·녹화 모드 모두에서 표시. Duo 레일이면 컬럼 밖 흰 칸에 서고,
           아래엔 홈 인디케이터 자리만 남는다. */}
       {sideRail.rail ? (
-        <>
-          <div
-            className="mt-auto w-full flex-none"
-            style={{ height: `${SIDE_RAIL_BOTTOM}px` }}
-          />
-          <SideRail
-            state={sideRail}
-            showStatus={platform === "android" && chromeVisible}
-            tabs={[
-              { iconSrc: `${BASE}/nav/home.svg`, label: "홈", onClick: onHome },
-              { iconSrc: `${BASE}/nav/security.svg`, label: "경비" },
-              { iconSrc: `${BASE}/nav/video.svg`, label: "영상", active: true },
-              { iconSrc: `${BASE}/nav/menu.svg`, label: "전체" },
-            ]}
-          />
-        </>
+        <div
+          className="mt-auto w-full flex-none"
+          style={{ height: `${SIDE_RAIL_BOTTOM}px` }}
+        />
       ) : (
       <nav className="mx-auto mt-auto w-full border-t border-[#EBEBEB] bg-white">
         <ul
@@ -1520,7 +1508,18 @@ export default function VariantA4({
     </div>
 
       {/* 하단 안드로이드 네비 — 디바이스 전체 폭(콘텐츠 620 컬럼 밖). 해상도별 형태. */}
-      {!sideRail.rail && (
+      {sideRail.rail ? (
+        <SideRail
+          state={sideRail}
+          showStatus={platform === "android" && chromeVisible}
+          tabs={[
+            { iconSrc: `${BASE}/nav/home.svg`, label: "홈", onClick: onHome },
+            { iconSrc: `${BASE}/nav/security.svg`, label: "경비" },
+            { iconSrc: `${BASE}/nav/video.svg`, label: "영상", active: true },
+            { iconSrc: `${BASE}/nav/menu.svg`, label: "전체" },
+          ]}
+        />
+      ) : (
         <AndroidNav platform={platform} chromeVisible={chromeVisible} />
       )}
     </div>

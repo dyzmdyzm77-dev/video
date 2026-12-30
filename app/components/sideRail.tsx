@@ -18,11 +18,12 @@ import { readDeviceWide } from "./useDeviceWidth";
 // 치수는 접힘 실기기 스크린샷(사용자 제공 2026-12-30, 466×678)에서 쟀다: 레일 폭
 // 84, 시계 중심 y 92.5, 와이파이 고리 중심 y 130. 탭 알약은 HIG 그림을 466 폭으로
 // 환산했다: 폭 49 · 탭 간격 53 · 바닥에서 24. 전부 카메라 구멍과 같은 세로선(오른쪽
-// 끝에서 47.7)에 선다 — 레일 한가운데(42)가 아니다. 레일은 색이 없다 — 화면 배경이
-// 그대로 이어지고 그 위에 요소만 떠 있다.
+// 끝에서 47.7)에 선다 — 레일 한가운데(42)가 아니다.
 //
-// 레일은 콘텐츠 컬럼 '안'에 absolute 로 뜨고 컬럼이 오른쪽을 84 비운다. 밖에 형제로
-// 세우면 시트·딤이 레일을 못 덮는다(실기기에선 화면 전체를 덮는다).
+// 레일은 콘텐츠 컬럼 '밖'의 흰 칸이다(사용자 지정 2026-12-30: "오른쪽 영역은 흰색으로
+// 두고, 원래 여백대로 해"). 컬럼이 그만큼 좁아지고 레일은 프레임 직속 형제로 선다.
+// 예전엔 컬럼 안에 띄우고 오른쪽을 비웠는데, 홈의 회색 배경이 레일까지 이어지고
+// 시트·딤이 레일을 덮어 시트 안 여백이 레일 쪽으로 밀렸다.
 // ============================================================================
 
 export type SideRailState = {
@@ -161,11 +162,13 @@ export function useSideRail(): SideRailState {
   return state;
 }
 
-/** 콘텐츠 컬럼에 줄 여백 — 오른쪽은 레일, 위는 접힘 가로에서 구멍이 콘텐츠에 걸릴 때. */
-export function sideRailPadding(s: SideRailState): React.CSSProperties {
+/** 콘텐츠 컬럼에 줄 값 — 레일만큼 좁혀 왼쪽에 붙인다. 위는 접힘 가로에서 구멍이
+ *  콘텐츠에 걸릴 때만 비운다. */
+export function sideRailColumn(s: SideRailState): React.CSSProperties {
   if (!s.rail) return {};
   return {
-    paddingRight: `${s.width}px`,
+    alignSelf: "flex-start",
+    width: `calc(100% - ${s.width}px)`,
     paddingTop: s.camera === "content" ? "44px" : undefined,
   };
 }
@@ -387,8 +390,13 @@ export default function SideRail({
   const top = state.camera === "rail" ? 82 : 32;
   return (
     <div
-      className="absolute inset-y-0 right-0"
-      style={{ width: `${SIDE_RAIL_W}px` }}
+      className="absolute inset-y-0 bg-white"
+      style={{
+        width: `${state.width}px`,
+        // 프레임 직속이라 프레임의 안전 영역 여백을 안 탄다. 띠에 세울 땐(strip)
+        // 끝까지, 사파리 펼침 가로는 안전 영역 안쪽에 선다. 목업에선 0 이다.
+        right: state.strip ? 0 : "env(safe-area-inset-right, 0px)",
+      }}
     >
       {showStatus && (
         <div
