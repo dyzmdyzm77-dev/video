@@ -53,6 +53,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
   실제 Duo 도 같은 파일이 판정한다. **웹은 iOS 가 비운 오른쪽 띠에 못 그린다**(홈 화면
   앱도 창 폭이 382 · 867 로 들어온다) — 그래서 실기기는 목업과 똑같지 않다. 가로로
   넓으면 웹 오른쪽 끝에 알약 폭만큼만 비워 세우고, 세로로 길면 하단 탭이다.
+  띠의 시계·와이파이는 페이지 배경을 검게 칠해 가린다(`realDuo.ts` 의 `hideDuoStrip`,
+  사용자 지정 2026-12-31) — 전체화면 API 는 이 기기에 없다.
 - **폭만 보는 분기는 `WIDE_BP`(620) · `SIDE_PANEL_BP`(1080) 둘.** 의미가 다르니
   (620은 홈 1단↔2단, 1080은 사이드 패널) 하나로 합치지 말 것.
 - **기기 폭은 `useDeviceWidth()` / `readDeviceWidth()` 로만 읽는다.** 인라인으로 다시 만들지 말 것.

@@ -4,7 +4,6 @@ import "./globals.css";
 import DesktopVariantNav from "./components/DesktopVariantNav";
 import DeviceScaler from "./components/DeviceScaler";
 import DeviceResizer from "./components/DeviceResizer";
-import DuoFullscreen from "./components/DuoFullscreen";
 import AsIsPanel from "./components/AsIsPanel";
 import DebugHud from "./components/DebugHud";
 import StatusInset from "./components/StatusInset";
@@ -78,8 +77,6 @@ export default function RootLayout({
         <StatusInset />
         {/* 실기기에서 접고 펼 때 화면 크기 변화를 놓치지 않게 지켜본다. */}
         <ViewportWatch />
-        {/* 실제 Duo 홈 화면 앱은 늘 전체화면 — 오른쪽 띠를 걷어 탭을 그 자리에 세운다. */}
-        <DuoFullscreen />
         {/* 임시 진단용. 주소에 ?debug=1 을 붙였을 때만 뜬다. 확인 끝나면 지운다. */}
         <DebugHud />
       </body>

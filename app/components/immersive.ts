@@ -1,6 +1,5 @@
 "use client";
 
-import { isRealDuo } from "./sideRail";
 import { useEffect, useState } from "react";
 import {
   LANDSCAPE_EVENT,
@@ -54,23 +53,6 @@ import type { DeviceScope } from "./deviceScope";
 //   · iPhone Safari  — requestFullscreen 이 없다(video 전용). 아무 일도 안 난다.
 //                      거기서 사파리 UI 를 걷는 건 '홈 화면에 추가'뿐이다.
 //   · 데스크톱 미리보기 — 목업이라 전체화면이면 좌측 패널까지 커진다. 건너뛴다.
-/** 전체화면을 늘 켜 두는 기기인가 — 실제 iPhone Duo 의 홈 화면 앱.
- *  Duo 는 iOS 가 오른쪽 띠(시계·와이파이)를 떼어 가 웹이 거기 못 그리는데, 전체화면에선
- *  그 띠가 사라진다(사용자 실기기 2026-12-30: "확대하면 사라져"). 그래서 평소 화면도
- *  전체화면으로 둬 탭이 그 자리에 서게 한다. */
-export function keepFullscreen(): boolean {
-  if (typeof window === "undefined" || typeof document === "undefined") return false;
-  if (typeof window.matchMedia !== "function") return false;
-  if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) return false;
-  const installed =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    window.matchMedia("(display-mode: fullscreen)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  if (!installed) return false;
-  if (typeof document.documentElement.requestFullscreen !== "function") return false;
-  return isRealDuo();
-}
-
 function syncFullscreen(on: boolean): Promise<unknown> {
   if (typeof document === "undefined") return Promise.resolve();
   const desktop =
@@ -79,8 +61,6 @@ function syncFullscreen(on: boolean): Promise<unknown> {
   if (desktop) return Promise.resolve();
   try {
     if (!on) {
-      // Duo 홈 화면 앱은 전체화면을 안 푼다 — 늘 전체화면이다(DuoFullscreen 참고).
-      if (keepFullscreen()) return Promise.resolve();
       if (document.fullscreenElement) document.exitFullscreen?.()?.catch(() => {});
       return Promise.resolve();
     }

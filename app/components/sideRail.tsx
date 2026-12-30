@@ -5,6 +5,7 @@ import { readCompareSize } from "./compareSize";
 import { DEVICES, type RailKind } from "./devicePresets";
 import { useDeviceScope, type DeviceScope } from "./deviceScope";
 import { LANDSCAPE_EVENT } from "./deviceRotate";
+import { isRealDuo, near } from "./realDuo";
 import { SIDE_RAIL_BOTTOM, SIDE_RAIL_W } from "./layoutRules";
 import { readDeviceWide } from "./useDeviceWidth";
 
@@ -77,35 +78,10 @@ const NONE: SideRailState = {
 //   · 띠가 웹 바깥 + 세로로 길다(접힘 382 · 펼침 세로) — 옆에 칸을 낼 폭이 없어 하단 탭.
 //   · env(right) 가 띠 폭으로 들어온다 — iOS 가 웹을 띠 밑까지 깔아 주는 경우(지금은
 //     없다, 나중 버전 대비). 띠 안에 세운다. 목업과 같아진다.
-//   · 창이 화면 전체(951 · 접힘 466 · 접힘 가로 678)로 들어오는데 env 가 0 이다 —
-//     전체화면이다(DuoFullscreen 이 늘 켠다). 띠가 없으니 오른쪽 84 를 우리가 비워
-//     목업처럼 세운다. 시계·와이파이는 안 그린다.
+//   · 폭 951 이 다 들어오는데 env 가 0 이다 — 오른쪽 84 를 우리가 비운다(에뮬레이터).
+// 전체화면 API 로 띠를 걷는 길도 없다 — 이 기기엔 requestFullscreen 이 없다(실기기
+// 계기판 2026-12-31: fsApi=undefined). 띠의 시계·와이파이는 검게 칠해 가린다(realDuo.ts).
 // 화면 크기는 펼쳐도 466 으로 남는다는 보고가 있어, 접힘/펼침은 창 크기로 가른다.
-const near = (v: number, t: number) => Math.abs(v - t) <= 8;
-
-// 한 번 Duo 로 판정되면 이 기기에선 계속 Duo 다. 화면 크기 보고가 자세(접힘·펼침)에
-// 따라 달라질 수 있어, 그때마다 다시 판정하면 어떤 자세에선 Duo 가 아닌 걸로 떨어진다.
-const DUO_KEY = "s1-real-duo";
-
-export function isRealDuo(): boolean {
-  const ua = navigator.userAgent;
-  const ios =
-    /iphone/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
-  if (!ios) return false;
-  try {
-    if (window.localStorage.getItem(DUO_KEY) === "1") return true;
-  } catch {}
-  const a = Math.min(window.screen.width, window.screen.height);
-  const b = Math.max(window.screen.width, window.screen.height);
-  const duo = (near(a, 466) && near(b, 678)) || (near(a, 669) && near(b, 951));
-  if (duo) {
-    try {
-      window.localStorage.setItem(DUO_KEY, "1");
-    } catch {}
-  }
-  return duo;
-}
-
 function readInsetRight(): number {
   const probe = document.createElement("div");
   probe.style.cssText =
@@ -126,14 +102,7 @@ function readRealRail(): SideRailState {
   // 가로인가 — 창 크기와 미디어쿼리 둘 중 하나라도 가로면 가로다. 홈 화면 앱은 뜬 직후
   // 창 크기가 잠깐 세로 값으로 들어올 수 있다.
   const wide = w > h || window.matchMedia("(orientation: landscape)").matches;
-  // 창이 화면 전체로 들어왔다(전체화면 — DuoFullscreen). iOS 가 뗀 띠가 없으니 목업처럼
-  // 오른쪽 84 를 우리가 비워 탭을 세운다. 접힘은 늘, 펼침은 가로일 때만이다.
-  // 화면 크기 보고는 펼쳐도 466×678 이라 못 쓰고, 알려진 폭으로 가른다.
-  const foldTall = near(w, 466) && h > w;
-  const foldWide = near(w, 678) && w > h && h < 560;
-  if ((wide && near(w, 951)) || foldTall || foldWide) {
-    return { ...base, rail: true, camera: foldTall ? "rail" : foldWide ? "content" : null };
-  }
+  if (wide && near(w, 951)) return { ...base, rail: true };
   if (wide) {
     return {
       ...base,
