@@ -8,6 +8,7 @@
 
 import { BASE } from "../basePath";
 import CameraListSkeleton from "../components/CameraListSkeleton";
+import RowSkeleton from "../components/RowSkeleton";
 import { readScreenState, writeScreenState } from "../components/screenState";
 import { usePlaybackSync } from "../components/playbackSync";
 import {
@@ -4409,26 +4410,6 @@ function TimelineSkeleton({ visible }: { visible: boolean }) {
           />
         ))}
       </div>
-    </div>
-  );
-}
-
-function RowSkeleton({ visible }: { visible: boolean }) {
-  if (!visible) return null;
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 z-20 flex items-center bg-white px-5"
-      style={{ gap: "8px" }}
-      aria-hidden
-    >
-      <div
-        className="skeleton-shimmer rounded-full"
-        style={{ width: "44px", height: "18px" }}
-      />
-      <div
-        className="skeleton-shimmer rounded"
-        style={{ width: "180px", height: "14px" }}
-      />
     </div>
   );
 }
