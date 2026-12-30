@@ -39,9 +39,17 @@ export type SideRailState = {
   compact: boolean;
   /** 실기기에서 iOS 가 비워 둔 띠 자리에 세우는가. */
   strip: boolean;
+  /** 화면 오른쪽 끝에서 알약 중심선까지. */
+  axis: number;
   /** 실제 Duo 인가 — 시계·와이파이는 iOS 가 그리므로 안 그린다. */
   real: boolean;
 };
+
+/** 화면 오른쪽 끝에서 카메라 구멍·시계·알약의 중심선까지. */
+const AXIS_RIGHT = 47.7;
+const PILL_W = 49;
+/** 띠가 웹 바깥일 때 알약 좌우에 두는 틈. */
+const OUTSIDE_GAP = 6;
 
 const NONE: SideRailState = {
   duo: false,
@@ -50,6 +58,7 @@ const NONE: SideRailState = {
   width: SIDE_RAIL_W,
   compact: false,
   strip: false,
+  axis: AXIS_RIGHT,
   real: false,
 };
 
@@ -58,7 +67,10 @@ const NONE: SideRailState = {
 // 지정 2026-12-30: "원래 그 듀오 여백부분에 없고 따로 옆에 공간을 내서 추가됬어").
 //   · 화면이 띠까지 들어오고 env(right) 가 띠 폭이다 — 홈 화면 앱이든 사파리든 띠에 세운다.
 //   · 폭 951 이 다 들어오는데 비운 띠가 없다 — 그때만 오른쪽 84 를 우리가 비운다.
-//   · 띠가 웹 바깥이다(사파리 접힘, 폭 382) — 웹이 못 그리는 자리라 하단 탭으로 둔다.
+//   · 펼침 가로인데 띠가 웹 바깥이다(폭 867 안팎, env 0) — 띠엔 못 그리지만 하단으로
+//     보내지 않고 웹의 오른쪽 끝, 띠에 바짝 붙여 알약 폭만큼만 비운다. 84 를 다 비우면
+//     띠와 합쳐 여백이 두 배로 보인다(실기기 확인 2026-12-30).
+//   · 접힘인데 띠가 웹 바깥이다(사파리 접힘, 폭 382) — 웹이 못 그리는 자리라 하단 탭으로 둔다.
 // 화면 크기는 펼쳐도 466 으로 남는다는 보고가 있어, 접힘/펼침은 창 크기로 가른다.
 const near = (v: number, t: number) => Math.abs(v - t) <= 8;
 
@@ -90,6 +102,14 @@ function readRealRail(): SideRailState {
   const inset = readInsetRight();
   if (inset >= 60) return { ...base, rail: true, strip: true, width: inset };
   if (w > h && near(w, 951)) return { ...base, rail: true };
+  if (w > h && w >= 800) {
+    return {
+      ...base,
+      rail: true,
+      width: PILL_W + OUTSIDE_GAP * 2,
+      axis: PILL_W / 2 + OUTSIDE_GAP,
+    };
+  }
   return base;
 }
 
@@ -208,7 +228,6 @@ export type RailTab = {
 // iOS 의 유리 탭바처럼 움직인다(사용자 지정 2026-12-30: "실제 IOS처럼 자연스럽지
 // 않네? 인터렉션 이런게"): 누르면 선택 표시가 알약 밖까지 부풀며 손가락 밑으로 오고,
 // 누른 채 끌면 따라오고, 놓으면 가장 가까운 탭에 탄력 있게 붙는다.
-const PILL_W = 49;
 const LENS_W = 43;
 const LENS_H = 56;
 /** 알약 끝에서 첫 탭 중심까지. */
@@ -217,8 +236,6 @@ const END = 31;
 const PITCH = 53;
 const PITCH_COMPACT = 47.5;
 const PILL_BOTTOM = 24;
-/** 화면 오른쪽 끝에서 카메라 구멍·시계·알약의 중심선까지. */
-const AXIS_RIGHT = 47.7;
 
 /** 감쇠 스프링을 CSS linear() 로 — 살짝 넘쳤다 돌아온다. */
 const SPRING = (() => {
@@ -242,7 +259,15 @@ const SPRING = (() => {
 // 이어 움직이게 한다 — 안 그러면 선택 표시가 순간이동한다.
 let handoff: { scope: DeviceScope; y: number; at: number } | null = null;
 
-function RailTabs({ tabs, compact }: { tabs: RailTab[]; compact: boolean }) {
+function RailTabs({
+  tabs,
+  compact,
+  axis,
+}: {
+  tabs: RailTab[];
+  compact: boolean;
+  axis: number;
+}) {
   const scope = useDeviceScope();
   const ref = useRef<HTMLUListElement>(null);
   const pitch = compact ? PITCH_COMPACT : PITCH;
@@ -305,7 +330,7 @@ function RailTabs({ tabs, compact }: { tabs: RailTab[]; compact: boolean }) {
     <nav
       className="absolute"
       style={{
-        right: `${AXIS_RIGHT - PILL_W / 2}px`,
+        right: `${axis - PILL_W / 2}px`,
         bottom: `${PILL_BOTTOM}px`,
         width: `${PILL_W}px`,
         height: `${height}px`,
@@ -445,7 +470,7 @@ export default function SideRail({
         </div>
       )}
       {/* 세로 탭바 — 옆으로 서면 글자 없이 아이콘만 남는다(HIG). */}
-      <RailTabs tabs={tabs} compact={state.compact} />
+      <RailTabs tabs={tabs} compact={state.compact} axis={state.axis} />
     </div>
   );
 }
