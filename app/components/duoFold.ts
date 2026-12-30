@@ -262,24 +262,6 @@ const blurLight = (x: number) => {
   return l * l;
 };
 
-/** 볼록 껍질 — 볼록한 덩어리(두께 있는 반쪽)가 화면에 찍히는 윤곽이다. */
-function hull(pts: Pt[]): Pt[] {
-  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const turn = (o: Pt, a: Pt, b: Pt) =>
-    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const chain = (list: Pt[]) => {
-    const out: Pt[] = [];
-    for (const q of list) {
-      while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], q) <= 0)
-        out.pop();
-      out.push(q);
-    }
-    out.pop();
-    return out;
-  };
-  return [...chain(p), ...chain(p.reverse())];
-}
-
 /** 복제 화면 한 장(또렷한 장 + 흐린 겹 + 어둠)을 담는 창. */
 class Pane {
   readonly win: HTMLElement;
@@ -395,25 +377,55 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
   stage.setAttribute("aria-hidden", "true");
   stage.inert = true;
   // 좌측 패널·칩 줄(z 10~16)보다는 아래, 목업보다는 위.
-  stage.style.cssText =
-    "position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden";
+  stage.style.cssText = "position:fixed;z-index:5;pointer-events:none;overflow:hidden";
   document.body.appendChild(stage);
 
-  // 바닥 그림자 — 몸체 윤곽을 그대로 따라간다(목업의 box-shadow 0 20px 60px 와 같은 세기).
-  const shadow = div(stage, "inset:0;filter:drop-shadow(0 20px 30px rgba(0,0,0,.25))");
-  const shadowRear = div(shadow, "inset:0;background:#888");
-  const shadowCover = div(shadow, "inset:0;background:#888");
+  /**
+   * 무대는 화면 전체가 아니라 **목업이 움직이는 자리만큼만** 잡는다(사용자 지적
+   * 2026-12-31: "옆에 탭이랑 주변들 다 검정색 뭔가가 막 깜빡깜빡거려"). 검정 면·어둠
+   * 막을 화면 전체 크기로 깔고 clip-path 로 잘라 썼더니, 그래픽 카드가 매 프레임
+   * 바뀌는 자름을 한 박자 놓칠 때 검정이 화면 전체에 비쳤다. 무대를 네모로 가두면
+   * (overflow — 자름이 아니라 단순 네모라 놓치지 않는다) 밖으로는 아무것도 못 나가고,
+   * 층도 그만큼 작아져 그릴 양이 준다. 안의 좌표는 전부 무대 기준이다(local).
+   */
+  let ox = 0;
+  let oy = 0;
+  let sw = 0;
+  let sh = 0;
+  const canvases: HTMLCanvasElement[] = [];
+  const place = (poses: Pose[]) => {
+    // 덮개가 설 때 원근으로 커지는 몫·두께·바닥 그림자(0 20px 60px)까지 담는다.
+    const pad = Math.max(...poses.map((p) => p.bw)) * 0.16 + 70;
+    const x0 = Math.max(0, Math.floor(Math.min(...poses.map((p) => p.left)) - pad));
+    const y0 = Math.max(0, Math.floor(Math.min(...poses.map((p) => p.bottom - p.bh)) - pad));
+    const x1 = Math.min(window.innerWidth, Math.ceil(Math.max(...poses.map((p) => p.left + p.bw)) + pad));
+    const y1 = Math.min(window.innerHeight, Math.ceil(Math.max(...poses.map((p) => p.bottom)) + pad + 30));
+    ox = x0;
+    oy = y0;
+    sw = x1 - x0;
+    sh = y1 - y0;
+    stage.style.left = `${ox}px`;
+    stage.style.top = `${oy}px`;
+    stage.style.width = `${sw}px`;
+    stage.style.height = `${sh}px`;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (const c of canvases) {
+      c.width = Math.round(sw * dpr);
+      c.height = Math.round(sh * dpr);
+      c.getContext("2d")?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  };
+  const local = (p: Pose): Pose => ({ ...p, left: p.left - ox, bottom: p.bottom - oy });
+
+  // 바닥 그림자 — 목업의 box-shadow 와 같다.
+  const shadow = div(stage, "box-shadow:0 20px 60px rgba(0,0,0,.25)");
   // 금속 몸체 — 둥근 모서리까지 면을 잘게 쪼개 캔버스에 칠한다(아래 solid).
   const canvas = () => {
     const c = document.createElement("canvas");
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    c.width = Math.round(window.innerWidth * dpr);
-    c.height = Math.round(window.innerHeight * dpr);
     c.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%";
     stage.appendChild(c);
-    const g = c.getContext("2d");
-    g?.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return g;
+    canvases.push(c);
+    return c.getContext("2d");
   };
   const rearMetal = canvas();
   const rearFace = div(stage, "inset:0;background:#000");
@@ -510,10 +522,13 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
     // 지금 보이는 덮개의 면 — 90° 전에는 바깥 면, 지나면 안쪽 면.
     const front = deg < 90 ? thick : 0;
 
-    const rearClip = poly(project(body, 0));
-    const side = poly(hull([...project(body, angle), ...project(body, angle, thick)]));
-    shadowRear.style.clipPath = rearClip;
-    shadowCover.style.clipPath = side;
+    const freeX = project([[half, 0]], angle, front)[0][0];
+    const shadowLeft = Math.min(hx, freeX);
+    shadow.style.left = `${shadowLeft}px`;
+    shadow.style.top = `${cy - H / 2}px`;
+    shadow.style.width = `${hx + half - shadowLeft}px`;
+    shadow.style.height = `${H}px`;
+    shadow.style.borderRadius = `${rO}px`;
     rearFace.style.clipPath = poly(project(face, 0));
 
     /**
@@ -526,7 +541,7 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
      */
     const solid = (g: CanvasRenderingContext2D | null, a: number, n0: number) => {
       if (!g) return;
-      g.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      g.clearRect(0, 0, sw, sh);
       // 모서리를 더 잘게 — 조각이 눈에 띄지 않게.
       const ring = panel(0, half, H / 2, rO, rH, 20);
       const nor = normals(ring);
@@ -731,11 +746,13 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
 
   // 바뀐 화면이 자리 잡을 때까지는 바뀌기 전 모습 그대로 세워 둔다.
   const start = unfolding ? 0 : Math.PI;
-  draw(before, before, start);
+  place([before]);
+  const first = local(before);
+  draw(first, first, start);
   if (!unfolding) {
     // 펼침 한 가지로는 접힘 자리를 모르니, 반쪽이 곧 접힘 크기인 셈으로 세운다.
-    const asFolded = { ...before, left: before.left + before.bw / 2, bw: before.bw / 2 };
-    draw(asFolded, before, start);
+    const asFolded = { ...first, left: first.left + first.bw / 2, bw: first.bw / 2 };
+    draw(asFolded, first, start);
   }
   root.dataset.folding = "true";
   apply();
@@ -750,8 +767,10 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
     if (!now) return hard();
     const after = readPose(now);
     build(snapshot(now), after, !unfolding);
-    const A = unfolding ? before : after;
-    const B = unfolding ? after : before;
+    // 이제 양쪽 자리를 다 안다 — 무대를 둘을 합친 자리로 넓힌다.
+    place([before, after]);
+    const A = local(unfolding ? before : after);
+    const B = local(unfolding ? after : before);
     let t0 = 0;
     let frames = 0;
     const tick = (t: number) => {

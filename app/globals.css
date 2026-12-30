@@ -506,6 +506,18 @@ body {
     .app-safe-frame:not([data-fold-clone], .asis-frame .app-safe-frame) {
     opacity: 0;
   }
+  /* 비교 자리의 화면들은 접고 펴는 동안 **한 박자로** 자리를 옮긴다(사용자 지적
+     2026-12-31: "주변 화면들이 깜빡거린다"). 평소 전환은 속성마다 길이가 달라(배율
+     0.22s · 폭 0.1s) 접고 펴는 준비로 화면이 잠깐 멈추는 사이 배율만 먼저 움직여,
+     옆 화면이 커졌다가 뚝 바뀌었다. 준비가 끝날 때까지 기다렸다가(delay) 전부 같은
+     길이·같은 곡선으로 움직인다. */
+  html[data-folding="true"]
+    :is(.asis-frame, .asis-screen, .asis-frame .app-safe-frame, .asis-caption, .device-caption),
+  html[data-folding="true"] .asis-frame::after {
+    transition-duration: 0.7s !important;
+    transition-delay: 0.3s !important;
+    transition-timing-function: cubic-bezier(0.3, 0.2, 0.2, 1) !important;
+  }
   .app-safe-frame[data-fold-clone] {
     position: absolute;
     inset: 0;
