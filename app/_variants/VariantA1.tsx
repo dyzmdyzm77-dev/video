@@ -1404,17 +1404,20 @@ function ExpandedView({
       const er = el.getBoundingClientRect();
       // 진입 직후엔 영상(16:9)·목록 높이가 아직 안 정해져 타일 폭이 0/부정확할 수 있다.
       if (tr.width === 0 || er.width === 0) return;
+      // 목업은 축소돼 그려진다(--device-scale) — 화면 좌표를 스크롤 좌표로 되돌린다.
+      // 안 그러면 목업에서만 덜 움직여 실기기와 목록 위치가 어긋난다.
+      const k = el.offsetWidth / er.width;
       if (el.scrollWidth > el.clientWidth + 1) {
         // 가로 한 줄: 좌우 가운데
-        const left = tr.left - er.left + el.scrollLeft;
-        const target = Math.max(0, left - (el.clientWidth - tr.width) / 2);
+        const left = (tr.left - er.left) * k + el.scrollLeft;
+        const target = Math.max(0, left - (el.clientWidth - tr.width * k) / 2);
         // 이미 제자리면 건너뛴다 — 안 그러면 정착 중 재보정이 애니메이션을 끊는다.
         if (Math.abs(el.scrollLeft - target) < 1) return;
         el.scrollTo({ left: target, behavior });
       } else if (el.scrollHeight > el.clientHeight + 1) {
         // 세로 2열: 위아래 가운데
-        const top = tr.top - er.top + el.scrollTop;
-        const target = Math.max(0, top - (el.clientHeight - tr.height) / 2);
+        const top = (tr.top - er.top) * k + el.scrollTop;
+        const target = Math.max(0, top - (el.clientHeight - tr.height * k) / 2);
         if (Math.abs(el.scrollTop - target) < 1) return;
         el.scrollTo({ top: target, behavior });
       }
