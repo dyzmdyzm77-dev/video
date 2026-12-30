@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { BASE } from "../basePath";
 import { BOTTOM_SHEET, COLOR, PRIMITIVE, RADIUS, SPACE, TYPE } from "./designTokens";
 import { GRID_LAYOUT_OPTIONS, type GridOrient } from "./layoutRules";
 
@@ -15,8 +16,8 @@ import { GRID_LAYOUT_OPTIONS, type GridOrient } from "./layoutRules";
 // 예전처럼 '개수'이고, 화면은 gridForCount 로 같은 표를 보고 깐다.
 //
 // 지금 떠 있는 방향 하나만 다룬다(사용자 지정 2026-09-18). 반대 방향 값은 안 건드린다.
-// 누르는 즉시 뒤 화면이 따라오고, '확인'이면 그대로 닫힌다. 취소·닫기 버튼이 없는
-// 시안이라 바깥(딤)을 누르면 시트를 열었을 때 값으로 되돌리고 닫는다.
+// 누르는 즉시 뒤 화면이 따라오고, '확인'이면 그대로 닫힌다. X(사용자 지정
+// 2026-12-30)나 바깥(딤)을 누르면 시트를 열었을 때 값으로 되돌리고 닫는다.
 // ============================================================================
 
 export type OrientCounts = { portrait: number | null; landscape: number | null };
@@ -59,7 +60,7 @@ export default function LayoutConfigSheet({
     : base;
   const options = fitted.length ? fitted : base.slice(0, 1);
 
-  // 시트를 열었을 때의 값 — 딤을 눌러 닫으면 이 값으로 되돌린다.
+  // 시트를 열었을 때의 값 — X·딤으로 닫으면 이 값으로 되돌린다.
   const originalRef = useRef<OrientCounts>(selected);
   useEffect(() => {
     if (open) originalRef.current = selected;
@@ -104,17 +105,37 @@ export default function LayoutConfigSheet({
           boxShadow: open ? undefined : "none",
         }}
       >
-        <h2
-          className="flex-none"
-          style={{
-            fontSize: `${BOTTOM_SHEET.titleFontSize}px`,
-            fontWeight: BOTTOM_SHEET.titleFontWeight,
-            lineHeight: TYPE.leading,
-            color: BOTTOM_SHEET.titleColor,
-          }}
-        >
-          화면 구성
-        </h2>
+        <div className="flex flex-none items-center justify-between">
+          <h2
+            style={{
+              fontSize: `${BOTTOM_SHEET.titleFontSize}px`,
+              fontWeight: BOTTOM_SHEET.titleFontWeight,
+              lineHeight: TYPE.leading,
+              color: BOTTOM_SHEET.titleColor,
+            }}
+          >
+            화면 구성
+          </h2>
+          <button
+            type="button"
+            aria-label="닫기"
+            onClick={cancel}
+            className="flex flex-none items-center justify-center"
+            style={{
+              width: `${BOTTOM_SHEET.closeSize}px`,
+              height: `${BOTTOM_SHEET.closeSize}px`,
+            }}
+          >
+            <img
+              src={`${BASE}/close.svg`}
+              alt=""
+              style={{
+                width: `${BOTTOM_SHEET.closeSize}px`,
+                height: `${BOTTOM_SHEET.closeSize}px`,
+              }}
+            />
+          </button>
+        </div>
 
         <div
           role="radiogroup"
