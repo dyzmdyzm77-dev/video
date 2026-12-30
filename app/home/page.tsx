@@ -6,6 +6,7 @@ import { BASE } from "../basePath";
 import AndroidNav from "../components/AndroidNav";
 import SideRail, {
   readSideRail,
+  sideRailFrame,
   sideRailPadding,
   useSideRail,
 } from "../components/sideRail";
@@ -628,7 +629,10 @@ export function Inner({
     setZones((zs) => zs.map((z) => (z.id === id ? { ...z, status } : z)));
 
   return (
-    <div className="app-safe-frame h-full w-full flex flex-col items-center bg-white">
+    <div
+      className="app-safe-frame h-full w-full flex flex-col items-center bg-white"
+      style={sideRailFrame(sideRail)}
+    >
       <div
         className="relative flex min-h-0 flex-1 w-full flex-col overflow-hidden"
         style={{ backgroundColor: "#EDF0F5", ...sideRailPadding(sideRail) }}
@@ -858,7 +862,7 @@ export function Inner({
           className="pointer-events-none absolute left-0 z-10"
           style={{
             // 레일이 서면 탭바가 아래에 없다 — 홈 인디케이터 위 · 레일 왼쪽으로.
-            right: sideRail.rail ? `${SIDE_RAIL_W}px` : 0,
+            right: sideRail.rail ? `${sideRail.width}px` : 0,
             bottom: sideRail.rail ? `${SIDE_RAIL_BOTTOM - 20}px` : "60px",
             height: 0,
           }}

@@ -15,6 +15,7 @@
 // ============================================================================
 
 import { useEffect, useState } from "react";
+import { readSideRail } from "./sideRail";
 import { readEdgeGaps } from "./useDeviceWidth";
 
 export default function DebugHud() {
@@ -95,6 +96,7 @@ export default function DebugHud() {
         `statusH=${getComputedStyle(root).getPropertyValue("--status-h") || "-"}`,
         // 딤 여백 보정이 쓰는 값 — 창이 화면에서 얼마나 밀렸나(useEdgeGaps).
         `win=${window.screenX},${window.screenY} gaps=${JSON.stringify(readEdgeGaps())}`,
+        `rail=${JSON.stringify(readSideRail())} pwa=${window.matchMedia("(display-mode: standalone)").matches}`,
         `theme=${themes || "-"} rotated=${fcs?.transform !== "none"}`,
       ]);
     };

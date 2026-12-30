@@ -49,6 +49,8 @@ This version has breaking changes — APIs, conventions, and file structure may 
   접힘은 늘, 펼침은 가로일 때만이고 펼침 세로는 하단 탭 그대로다. 안드로이드 하단
   버튼은 안 그린다. 판정·그리기는 `app/components/sideRail.tsx` 하나고, 적용은
   A-4 · A-4(수정01) · 홈이다(숨긴 안과 `AsIsPanel` 은 하단 탭 그대로).
+  실제 Duo 도 같은 파일이 판정한다 — 홈 화면에 추가한 앱은 iOS 가 비운 오른쪽 띠에,
+  사파리 펼침 가로는 안전 영역 안쪽에 세우고, 사파리 접힘은 띠가 사파리 것이라 하단 탭이다.
 - **폭만 보는 분기는 `WIDE_BP`(620) · `SIDE_PANEL_BP`(1080) 둘.** 의미가 다르니
   (620은 홈 1단↔2단, 1080은 사이드 패널) 하나로 합치지 말 것.
 - **기기 폭은 `useDeviceWidth()` / `readDeviceWidth()` 로만 읽는다.** 인라인으로 다시 만들지 말 것.

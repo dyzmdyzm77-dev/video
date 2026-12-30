@@ -50,7 +50,11 @@ import { nextVideoFit, videoFitIcon } from "../components/videoFit";
 import { AUTO_HIDE_MS, useAutoHide } from "../components/useAutoHide";
 import { useDimSync } from "../components/dimSync";
 import AndroidNav from "../components/AndroidNav";
-import SideRail, { sideRailPadding, useSideRail } from "../components/sideRail";
+import SideRail, {
+  sideRailFrame,
+  sideRailPadding,
+  useSideRail,
+} from "../components/sideRail";
 import {
   useDeviceRatio,
   useDeviceWide,
@@ -1223,7 +1227,10 @@ export default function VariantA4({
   }
 
   return (
-    <div className="app-safe-frame relative h-full w-full flex flex-col items-center bg-white">
+    <div
+      className="app-safe-frame relative h-full w-full flex flex-col items-center bg-white"
+      style={sideRailFrame(sideRail)}
+    >
     {/* 펀치홀 카메라 점 — Android 환경에서 시스템 바가 보일 때만. 누르면 토글.
         iOS 환경에선 실제 상태바를 쓰므로 가짜 상단 바를 그리지 않는다.
         프레임 직속이다 — 안쪽 컬럼에 두면 그 컬럼이 z-auto 라, 뒤에 오는

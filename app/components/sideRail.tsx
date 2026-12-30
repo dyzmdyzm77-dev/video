@@ -32,9 +32,70 @@ export type SideRailState = {
   rail: boolean;
   /** 카메라 구멍이 어디에 걸리나: 레일 안(접힘 세로) / 콘텐츠 왼쪽 위(접힘 가로). */
   camera: "rail" | "content" | null;
+  /** 레일 폭(px). 목업은 SIDE_RAIL_W, 실기기 홈화면 앱은 iOS 가 비워 둔 폭. */
+  width: number;
+  /** 세로가 짧아(접힘 가로) 탭을 촘촘히 세우는가. */
+  compact: boolean;
+  /** 실기기에서 iOS 가 비워 둔 띠 자리에 세우는가. */
+  strip: boolean;
+  /** 실제 Duo 인가 — 시계·와이파이는 iOS 가 그리므로 안 그린다. */
+  real: boolean;
 };
 
-const NONE: SideRailState = { duo: false, rail: false, camera: null };
+const NONE: SideRailState = {
+  duo: false,
+  rail: false,
+  camera: null,
+  width: SIDE_RAIL_W,
+  compact: false,
+  strip: false,
+  real: false,
+};
+
+// ── 실제 Duo 판정(사용자 지정 2026-12-30: "너가 판정해서 띄워주면 되는거 아니야?") ──
+// iOS 가 오른쪽 84 띠를 웹에 내주는지가 경우마다 다르다:
+//   · 홈 화면에 추가한 앱 — 화면이 띠까지 들어오고 env(right) 가 84 다. 띠에 세운다.
+//   · 사파리 펼침 가로 — 폭 951 이 다 들어온다. 띠엔 사파리 버튼이 있을 수 있어
+//     안전 영역 '안쪽'에 84 를 따로 비운다.
+//   · 사파리 접힘 — 띠는 사파리 것이라 웹이 못 그린다(폭 382). 하단 탭 그대로.
+// 화면 크기는 펼쳐도 466 으로 남는다는 보고가 있어, 접힘/펼침은 창 크기로 가른다.
+const near = (v: number, t: number) => Math.abs(v - t) <= 8;
+
+function isRealDuo(): boolean {
+  const ua = navigator.userAgent;
+  const ios =
+    /iphone/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  if (!ios) return false;
+  const a = Math.min(window.screen.width, window.screen.height);
+  const b = Math.max(window.screen.width, window.screen.height);
+  return (near(a, 466) && near(b, 678)) || (near(a, 669) && near(b, 951));
+}
+
+function readInsetRight(): number {
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "position:fixed;top:0;left:0;height:0;width:env(safe-area-inset-right,0px);pointer-events:none;";
+  document.body.appendChild(probe);
+  const w = probe.getBoundingClientRect().width;
+  probe.remove();
+  return w;
+}
+
+function readRealRail(): SideRailState {
+  if (!isRealDuo()) return NONE;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const base = { ...NONE, duo: true, real: true, compact: h < 500 };
+  const standalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const inset = readInsetRight();
+  if (standalone && inset >= 60) {
+    return { ...base, rail: true, strip: true, width: inset };
+  }
+  if (w > h && w >= 800) return { ...base, rail: true };
+  return base;
+}
 
 function readRailKind(scope: DeviceScope): RailKind | null {
   const ds = document.documentElement.dataset;
@@ -47,15 +108,16 @@ function readRailKind(scope: DeviceScope): RailKind | null {
 
 export function readSideRail(scope: DeviceScope = 0): SideRailState {
   if (typeof window === "undefined") return NONE;
-  // 데스크톱 목업에서만이다. 실제 Duo 로 열면 레일은 iOS 가 직접 세운다.
   if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-    return NONE;
+    return readRealRail();
   }
   const kind = readRailKind(scope);
   if (!kind) return NONE;
   const wide = readDeviceWide(scope);
   return {
+    ...NONE,
     duo: true,
+    compact: kind === "always" && wide,
     rail: kind === "always" || wide,
     camera: kind === "always" ? (wide ? "content" : "rail") : null,
   };
@@ -76,15 +138,25 @@ export function useSideRail(): SideRailState {
     const read = () => {
       const next = readSideRail(scope);
       setState((p) =>
-        p.duo === next.duo && p.rail === next.rail && p.camera === next.camera
+        (Object.keys(next) as (keyof SideRailState)[]).every((k) => p[k] === next[k])
           ? p
           : next,
       );
     };
     read();
     const evts = ["devicechange", "deviceresize", "resize", LANDSCAPE_EVENT];
-    evts.forEach((e) => window.addEventListener(e, read));
-    return () => evts.forEach((e) => window.removeEventListener(e, read));
+    // 접고 펼칠 때 안전 영역 값이 resize 보다 늦게 바뀔 수 있어 한 번 더 잰다.
+    let late = 0;
+    const readTwice = () => {
+      read();
+      window.clearTimeout(late);
+      late = window.setTimeout(read, 350);
+    };
+    evts.forEach((e) => window.addEventListener(e, readTwice));
+    return () => {
+      window.clearTimeout(late);
+      evts.forEach((e) => window.removeEventListener(e, readTwice));
+    };
   }, [scope]);
   return state;
 }
@@ -93,9 +165,16 @@ export function useSideRail(): SideRailState {
 export function sideRailPadding(s: SideRailState): React.CSSProperties {
   if (!s.rail) return {};
   return {
-    paddingRight: `${SIDE_RAIL_W}px`,
+    paddingRight: `${s.width}px`,
     paddingTop: s.camera === "content" ? "44px" : undefined,
   };
+}
+
+/** 프레임(.app-safe-frame)에 줄 값 — 실기기에서 레일이 서면 프레임의 안전 영역
+ *  여백을 걷고 컬럼이 직접 비운다. 띠에 세울 땐 오른쪽도 걷어야 레일이 안 잘린다. */
+export function sideRailFrame(s: SideRailState): React.CSSProperties | undefined {
+  if (!s.real || !s.rail) return undefined;
+  return s.strip ? { paddingBottom: 0, paddingRight: 0 } : { paddingBottom: 0 };
 }
 
 export type RailTab = {
@@ -342,7 +421,7 @@ export default function SideRail({
         </div>
       )}
       {/* 세로 탭바 — 옆으로 서면 글자 없이 아이콘만 남는다(HIG). */}
-      <RailTabs tabs={tabs} compact={state.camera === "content"} />
+      <RailTabs tabs={tabs} compact={state.compact} />
     </div>
   );
 }
