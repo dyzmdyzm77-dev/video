@@ -2726,7 +2726,12 @@ function ExpandedView({
         )}
         <RowSkeleton visible={videoLoading} />
       </div>
-      <div className="h-px" style={{ backgroundColor: "#EBEBEB" }} />
+      {/* 아래로 뭔가 더 오는 경우에만 긋는다 — 사이드 패널 + 실시간이면 이 줄이 왼쪽
+          컬럼의 마지막이라 허공에 선만 남는다(사용자 지정 2026-12-31: "실시간에서
+          시간 알약 아래쪽에 구분선이 생기던데, 그건 없애줘"). */}
+      {!(sidePanel && mode !== "recording") && (
+        <div className="h-px" style={{ backgroundColor: "#EBEBEB" }} />
+      )}
     </>
   );
   const playerBlock = (

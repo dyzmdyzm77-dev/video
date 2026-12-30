@@ -4047,8 +4047,10 @@ function RecordingControls({
         />
       </div>
       {/* 구분선 — 흰 바 위(세로)에서만 그린다. 확대·가로 딤에선 영상 위에
-          흰 줄이 그어져 보여 뺐다(사용자 요청). */}
-      {!overlay && (
+          흰 줄이 그어져 보여 뺐다(사용자 요청). 시간바가 없는 세로 다채널도 이 줄이
+          마지막이라 뺀다(사용자 지정 2026-12-31: "녹화영상 다채널일때 버튼들
+          아래에도 구분선있는데 그것도"). */}
+      {!overlay && !playerOnly && !noTimeline && (
         <div className="h-px" style={{ backgroundColor: "#EBEBEB" }} />
       )}
       {!playerOnly && !noTimeline && (
