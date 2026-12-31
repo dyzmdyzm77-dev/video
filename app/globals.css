@@ -2080,6 +2080,16 @@ body {
     left 0.1s linear,
     right 0.1s linear;
 }
+/* 접고 펴는 전환(duoFold.ts) 동안은 구멍이 **바로** 제자리로 간다. 전환은 바뀐
+   화면을 곧바로 찍어 복제본으로 보여 주는데, 위의 0.1s 이동이 걸려 있으면 구멍이
+   아직 옛 자리 근처일 때 찍힌다 — Z Fold 8 펼침이 75% 가 아니라 54% 로 찍혀,
+   전환이 끝나고 진짜 화면이 나올 때 구멍만 뒤늦게 튀었다(사용자 지적 2026-12-31:
+   "카메라 점이 좀 늦게 변한다, 접었다 펼쳤다 할 때"). Duo 는 구멍 자리가 안 움직여
+   (접힘은 오른쪽 고정 · 펼침은 안 보임) 안 드러났던 문제다. */
+html[data-folding="true"] .punch-hole,
+.asis-frame[data-folding="true"] .punch-hole {
+  transition: none;
+}
 /* 트라이폴드(1080) — 화면 오른쪽에서 167dp. */
 html[data-punch="trifold"] .punch-hole {
   left: auto;
