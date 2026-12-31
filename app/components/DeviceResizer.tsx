@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { VIEW_ZOOM_EVENT } from "./viewZoom";
 
 // 데스크톱 전용: 기기 화면(.app-safe-frame)의 오른쪽·아래·모서리에 드래그 영역을
 // 얹어 마우스로 가로/세로를 '자유롭게' 조절한다. 위치는 실제 렌더된 프레임의
@@ -128,13 +129,14 @@ export default function DeviceResizer() {
       const w = Math.round(parseFloat(cs.getPropertyValue("--device-w")) || 360);
       const h = Math.round(parseFloat(cs.getPropertyValue("--device-h")) || 0);
       const ratio = simpleRatio(w, h);
-      const actual = document.documentElement.dataset.actualSize === "true";
-      if (actual) {
+      // 실기기 치수를 아는 기기는 몸체 폭(mm)을, 모르는 폭은 뷰포트 폭을 잰다.
+      const known = (parseFloat(cs.getPropertyValue("--device-mm-per-dp")) || 0) > 0;
+      if (known) {
         const mm = parseFloat(cs.getPropertyValue("--device-phys-mm")) || 0;
         ruler.style.left = `${box.left - margin * scale}px`;
         ruler.style.width = `${box.width + margin * scale * 2}px`;
-        // 실제 사이즈 모드는 물리 크기가 기준이다 — mm 를 앞에 두고 뷰포트를
-        // 뒤에 병기한다(사용자 지정 2026-09-04). 비율은 뷰포트 쪽 성질이라 뺐다.
+        // 물리 크기가 기준이다 — mm 를 앞에 두고 뷰포트를 뒤에 병기한다
+        // (사용자 지정 2026-09-04). 비율은 뷰포트 쪽 성질이라 뺐다.
         label.textContent = `${mm.toFixed(1)}mm · ${w}×${h}`;
       } else {
         ruler.style.left = `${box.left}px`;
@@ -174,7 +176,17 @@ export default function DeviceResizer() {
     window.addEventListener("devicechange", onEvt);
     window.addEventListener("devicecustom", onEvt);
     window.addEventListener("comparechange", onEvt);
+    // 확대 · 이동은 전환 없이 바로 움직인다 — 프레임마다 따라갈 필요가 없다. 다만
+    // 같은 알림을 DeviceScaler 가 나보다 늦게 받아 배율을 고치므로(등록 순서), 지금
+    // 한 번 놓고 다음 프레임에 한 번 더 놓는다 — 안 그러면 '맞춤' 직후 눈금자만
+    // 옛 자리에 남는다.
+    const onView = () => {
+      position();
+      requestAnimationFrame(position);
+    };
+    window.addEventListener(VIEW_ZOOM_EVENT, onView);
     return () => {
+      window.removeEventListener(VIEW_ZOOM_EVENT, onView);
       waiting?.disconnect();
       window.removeEventListener("resize", onEvt);
       window.removeEventListener("devicechange", onEvt);

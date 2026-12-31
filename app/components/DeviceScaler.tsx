@@ -2,13 +2,13 @@
 
 import { useEffect } from "react";
 import { detectPxPerMm } from "./displayDensity";
+import { VIEW_ZOOM_EVENT } from "./viewZoom";
 
-// 데스크톱 폰 목업/프레임을 창 크기에 맞춰 축소하기 위한 배율(--device-scale)을
-// 계산해 문서 루트에 설정한다. 기준 크기는 선택된 디바이스(--device-w/--device-h)
-// + 사방 여백 10px(목업이 앱보다 사방 10px 큼). 창·디바이스가 바뀌면 재계산한다.
+// 데스크톱 폰 목업/프레임의 배율(--device-scale)과 자리(--device-left ·
+// --device-bottom-pad)를 계산해 문서 루트에 설정한다. 배율은 '실제 크기 × 확대'다
+// (아래 apply). 기준 크기는 선택된 디바이스(--device-w/--device-h) + 사방 여백
+// (목업이 앱보다 사방 margin 만큼 큼). 창·디바이스·확대가 바뀌면 재계산한다.
 // (transform: scale 은 데스크톱 미디어쿼리에서만 적용되므로 모바일엔 영향 없음)
-// 큰 창에서의 최대 배율. 1 이면 원본 크기, 낮출수록 작게.
-const MAX_SCALE = 0.8;
 
 // 비교하기(As Is 나란히) 시 이웃한 두 기기 바깥(베젤) 사이 간격(px).
 // CSS 의 .asis-frame left 계산과 반드시 같은 값을 써야 한다.
@@ -64,11 +64,7 @@ function panes(
   }
   return list;
 }
-// 기기 위로 비워 두는 세로 여유(px). 해상도 칩 줄 + 치수 눈금자가 여기 들어간다 —
-// 안 비워 두면 기기가 화면 꼭대기까지 올라와 칩·눈금자와 겹친다.
-const TOP_CHROME = 92;
-
-// "실제 사이즈" 환산용 상수.
+// 실제 크기 환산용 상수 — 실기기 치수가 없는 폭(제너릭 · 직접 입력 · 드래그)에 쓴다.
 // 기기 쪽: 폭 구간별 기준 실기기의 목업 윤곽(dp + 2·margin) ↔ 몸체 물리 폭(mm).
 //   360~ = Galaxy S26(70.5mm), 750~ = Z Fold 7 펼침(143.2mm),
 //   1080 = Z TriFold 펼침(214.1mm).
@@ -120,27 +116,7 @@ export default function DeviceScaler() {
       const margin = parseFloat(cs.getPropertyValue("--device-margin")) || 10;
       // 왼쪽 패널 폭을 뺀 가용 폭 기준으로 맞춘다(패널과 겹치지 않게).
       const panel = parseFloat(cs.getPropertyValue("--panel-w")) || 0;
-      // 아래쪽 앵커 — 세로가 커지면 위로만 자라도록 '바닥 기준선'을 고정한다.
-      // 기준선(=화면 바닥 y)은 왼쪽 앵커와 동일하게 Z TriFold(가장 큰 footprint)가
-      // 세로 가운데 정렬됐을 때의 바닥. --device-bottom-pad = 뷰포트 바닥에서 그
-      // 기준선까지의 거리(CSS 가 body padding-bottom·프레임 bottom 에 쓴다).
-      {
-        const TF_W = 1080,
-          TF_H = 792,
-          TF_M = 30;
-        const sTF = Math.min(
-          MAX_SCALE,
-          (window.innerHeight - TOP_CHROME) / (TF_H + TF_M * 2),
-          (window.innerWidth - panel - 72) / (TF_W + TF_M * 2),
-        );
-        const tfOuterH = (TF_H + TF_M * 2) * sTF;
-        const pad = Math.max(16, window.innerHeight / 2 - tfOuterH / 2);
-        root.style.setProperty("--device-bottom-pad", `${Math.round(pad)}px`);
-      }
-      // 모든 프리셋이 공유하는 고정 왼쪽 앵커(--device-left) — "Z TriFold(1080)가
-      // 패널 오른쪽 영역 가운데 정렬됐을 때의 화면 왼쪽 x". 트라이폴드는 정확히
-      // 그 센터 자리에 앉고, 작은 프리셋들은 같은 왼쪽에서 시작해 오른쪽으로만
-      // 커진다. 현재 기기가 오른쪽으로 넘치지 않게 클램프한다.
+      // 가로 자리(--device-left = 시안 '화면'의 왼쪽 x)를 정한다.
       const setAnchor = (curScale: number) => {
         // 비교하기: As Is + 시안을 '한 쌍'으로 묶어 패널 오른쪽 영역 가운데에 놓는다.
         // 두 기기의 바깥(베젤) 사이 간격이 정확히 COMPARE_GAP 이 되도록 계산한다.
@@ -182,109 +158,53 @@ export default function DeviceScaler() {
         anchor = Math.max(panel + 16 + margin * curScale, anchor);
         root.style.setProperty("--device-left", `${Math.round(anchor)}px`);
       };
-      // "실제 사이즈로 보기" 상태면 창 크기와 무관하게, 모니터 위에서 실제
-      // 기기와 같은 물리 크기로 보이는 배율로 고정한다.
-      // 현재 폭의 실기기 몸체 폭(mm)을 목업 바깥 윤곽(w + 2·margin)에 맞춘다.
-      if (root.dataset.actualSize === "true") {
-        // 자동 감지(Apple 패널 식별 또는 96dpi 근사)한 모니터 밀도로 환산한다.
-        const cssPxPerMm = detectPxPerMm().pxPerMm;
-        // 프리셋에 실기기 몸체 폭이 적혀 있으면 그 밀도를 그대로 쓴다
-        // (devicePresets 의 mm → DesktopVariantNav 가 --device-mm-per-dp 로 넘긴다).
-        // 폭 구간표는 그게 없는 경우(제너릭 폭·드래그 리사이즈)의 근사다 —
-        // 구간표만 쓰면 세 앵커의 밀도가 거의 같아(0.1855~0.1878mm/dp) 모든
-        // 기기가 한 밀도로 환산돼, 폴드처럼 화면 밀도가 다른 기기가 틀어진다.
-        const mmPerDp =
-          parseFloat(cs.getPropertyValue("--device-mm-per-dp")) || 0;
-        // 배율은 구간 기준 기기에서만 결정되므로 구간 내에서 상수다.
-        const a = anchorFor(w);
-        const scale = mmPerDp
-          ? mmPerDp * cssPxPerMm
-          : (a.mm * cssPxPerMm) / a.outerDp;
-        root.style.setProperty("--device-scale", String(scale));
-        // 치수 눈금자(DeviceResizer)가 mm 라벨로 쓰도록 현재 몸체 폭을 노출한다.
-        root.style.setProperty(
-          "--device-phys-mm",
-          String(((w + margin * 2) * scale) / cssPxPerMm),
-        );
-        // 실제 사이즈는 기기가 fit 배율보다 커질 수 있어 바닥앵커/왼쪽앵커(모두
-        // fit 기준 TriFold 로 계산)를 그대로 쓰면 큰 기기(TriFold 등)가 한쪽으로
-        // 밀려 잘린다. 그래서 이 모드에선 현재 기기를 '남은 영역(패널 제외) 가로·
-        // 세로 정중앙'에 직접 놓는다 → TriFold 도 화면 가운데 대칭으로 보인다.
-        // (창보다 크면 대칭으로 잘림. 세로는 body padding 이 음수로 못 가므로 최소 16.)
-        const outerH = (h + margin * 2) * scale;
-        const outerW = (w + margin * 2) * scale;
-        const padA = Math.max(16, (window.innerHeight - outerH) / 2);
-        root.style.setProperty("--device-bottom-pad", `${Math.round(padA)}px`);
-        if (root.dataset.compare === "true") {
-          // 비교하기: As Is+시안 한 쌍을 가운데(setAnchor 의 compare 분기가 처리).
-          setAnchor(scale);
-        } else {
-          // 목업 왼쪽 = 패널 오른쪽 영역 가운데. --device-left 는 '화면' 왼쪽이라
-          // 목업왼쪽 + margin·scale. 패널 밑으로 숨지 않게 최소 panel+16 로 클램프.
-          const mockLeft = Math.max(
-            panel + 16,
-            panel + (window.innerWidth - panel - outerW) / 2,
-          );
-          root.style.setProperty(
-            "--device-left",
-            `${Math.round(mockLeft + margin * scale)}px`,
-          );
-        }
-        return;
-      }
-      // 목업/프레임 외곽(사방 margin) + 창 여백 기준으로 맞춘다.
-      // 비교하기 중엔 같은 크기의 기기가 왼쪽에 하나(2개 비교) 또는 둘(3개 비교)
-      // 더 붙으므로, 가로 기준을 "기기 n대 + 갭"으로 잡아야 전부 창 안에 들어온다.
-      const boxes = panes(root, cs, w, h, margin);
-      const gap = COMPARE_GAP * (boxes.length - 1);
-      // 나란히 선 기기들이 전부 창에 들어오는 최대 배율(오버플로 방지 상한).
-      // 가로는 폭의 합, 세로는 그중 가장 높은 기기가 기준이다.
-      // 자리 배율(rel)까지 먹인 크기로 잰다 — 안 그러면 밀도가 다른 기기를
-      // 세웠을 때 실제 그려지는 덩어리가 계산보다 커져 창 밖으로 밀린다.
-      const sumOuterW = boxes.reduce((a, b) => a + (b.w + b.m * 2) * b.rel, 0);
-      const maxOuterH = Math.max(...boxes.map((b) => (b.h + b.m * 2) * b.rel));
-      const sFit = Math.min(
-        MAX_SCALE,
-        (window.innerHeight - TOP_CHROME) / maxOuterH,
-        (window.innerWidth - panel - 72 - gap) / sumOuterW,
-      );
-      // 기본 모드도 '실제 사이즈 모드처럼' 기종 간 물리 크기 비례를 유지한다.
-      // 모든 기종이 공통 캔버스 밀도(px/mm)를 쓰도록: 가장 큰 프리셋(Z TriFold)이
-      // 창에 들어오는 배율(sTF)로 px/mm 를 정하고 → 각 기기 배율 = 그 기기 물리밀도
-      // (mm/dp) × px/mm. 그래서 작은 기기(S26)는 작게, 큰 기기(TriFold)는 크게 나온다.
-      // 단, 현재 기기가 창을 넘치면(수동 드래그로 아주 크게 등) sFit 로 클램프한다.
-      const TF_OUTER_W = 1080 + 30 * 2;
-      const sTF = Math.min(
-        MAX_SCALE,
-        (window.innerHeight - TOP_CHROME) / (792 + 30 * 2),
-        (window.innerWidth - panel - 72) / TF_OUTER_W,
-      );
-      const canvasPxPerMm = sTF / (214.1 / TF_OUTER_W);
-      // 밀도는 프리셋에 실기기 치수가 적혀 있으면 그걸 쓴다(실제 사이즈 모드와 같은
-      // 값). 폭 구간표만 쓰면 모든 기기가 거의 한 밀도(0.186mm/dp)로 환산돼, 화면
-      // 밀도가 다른 기기가 틀어진다 — 폴드 8 은 접힘 752 · 펼침 704 로 CSS 높이가
-      // 달라서 **같은 몸체인데 접으면 6.6% 커 보였다**(사용자 지적 2026-12-31:
-      // "접었다 펼쳤다 사이즈가 왜 다른 거야 디바이스"). 접고 펴는 전환(duoFold.ts)이
-      // 생기면서 그 차이가 눈에 띄게 됐다. 구간표는 치수 없는 폭(제너릭 · 직접 입력)용.
+      // 배율 = 실제 크기 × 확대(--view-zoom). 창 크기에 맞춰 줄이지 않는다 — 100% 일 때
+      // 모니터 위에서 실기기와 같은 물리 크기로 보이고, 기기끼리의 크기 비율도 실물
+      // 그대로다(사용자 지정 2026-12-31: "각 디바이스 실제 사이즈 비율로 다 맞춰주고,
+      // 안의 뷰포트는 디바이스별로", "초반에는 원래 사이즈로 나오다가 확대 축소도").
+      // 예전엔 가장 큰 기기(트라이폴드)가 창에 들어오게 줄여 그리는 '자동 맞춤'이
+      // 기본이고 실제 크기는 따로 켜는 모드였다. 지금은 맞춤이 확대의 한 값이다
+      // (viewZoom.ts 의 zoomFit).
+      //
+      // 밀도(1dp 가 몇 mm 인가)는 프리셋에 실기기 치수가 적혀 있으면 그걸 쓴다
+      // (devicePresets 의 mm → DesktopVariantNav 가 --device-mm-per-dp 로 넘긴다).
+      // 화면 밀도는 기기마다 달라서 — 폴드 8 은 접힘 752 · 펼침 704 로 CSS 높이가
+      // 다른데 몸체 높이는 같다 — 한 밀도로 환산하면 접었을 때와 폈을 때 크기가
+      // 달라 보인다(사용자 지적 2026-12-31: "접었다 펼쳤다 사이즈가 왜 다른 거야").
+      // 폭 구간표는 치수가 없는 폭(제너릭 · 직접 입력 · 드래그)의 근사다.
+      const cssPxPerMm = detectPxPerMm().pxPerMm;
       const mmPerDp =
         parseFloat(cs.getPropertyValue("--device-mm-per-dp")) || 0;
       const a = anchorFor(w);
-      const sPhys = (mmPerDp || a.mm / a.outerDp) * canvasPxPerMm;
-      const s = Math.max(0.1, Math.min(sPhys, sFit));
-      root.style.setProperty("--device-scale", String(s));
-      setAnchor(s);
+      const real = mmPerDp
+        ? mmPerDp * cssPxPerMm
+        : (a.mm * cssPxPerMm) / a.outerDp;
+      const zoom = parseFloat(cs.getPropertyValue("--view-zoom")) || 1;
+      const scale = real * zoom;
+      root.style.setProperty("--device-scale", String(scale));
+      // 치수 눈금자(DeviceResizer)가 mm 라벨로 쓰도록 몸체 폭을 노출한다(확대와 무관).
+      root.style.setProperty(
+        "--device-phys-mm",
+        String(((w + margin * 2) * real) / cssPxPerMm),
+      );
+      // 세로 자리 — 남은 영역 세로 정중앙. 창보다 크면 아래가 16 에서 멈추고 위로
+      // 넘친다(body padding 은 음수가 못 된다). 넘친 쪽은 끌어서 본다.
+      const outerH = (h + margin * 2) * scale;
+      const pad = Math.max(16, (window.innerHeight - outerH) / 2);
+      root.style.setProperty("--device-bottom-pad", `${Math.round(pad)}px`);
+      // 가로 자리 — 한 대면 가운데, 비교하기면 나란히 선 덩어리가 가운데(위 setAnchor).
+      setAnchor(scale);
     };
-    // 드래그 중(deviceresize)에는 자동 맞춤 배율을 고정해 두는 게 원래 동작이지만,
-    // 실제 사이즈 모드에선 폭에 따라 물리 배율·mm 라벨이 달라지므로 실시간 갱신한다.
-    const onDragResize = () => {
-      if (document.documentElement.dataset.actualSize === "true") apply();
-    };
+    // 드래그로 폭을 바꾸면 폭 구간에 따라 물리 배율이 달라지므로 실시간 갱신한다.
+    const onDragResize = () => apply();
     apply();
     window.addEventListener("resize", apply);
     window.addEventListener("devicechange", apply);
     window.addEventListener("comparechange", apply);
     window.addEventListener("deviceresize", onDragResize);
+    window.addEventListener(VIEW_ZOOM_EVENT, apply);
     return () => {
+      window.removeEventListener(VIEW_ZOOM_EVENT, apply);
       window.removeEventListener("resize", apply);
       window.removeEventListener("devicechange", apply);
       window.removeEventListener("comparechange", apply);

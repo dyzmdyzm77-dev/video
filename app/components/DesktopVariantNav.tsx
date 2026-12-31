@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import {
   requestCompareTarget,
@@ -26,6 +26,13 @@ import {
 } from "./devicePresets";
 import { downloadShot } from "./captureShot";
 import { playFold } from "./duoFold";
+import {
+  readViewZoom,
+  subscribeViewZoom,
+  zoomFit,
+  zoomReset,
+  zoomStep,
+} from "./viewZoom";
 import {
   exitImmersive,
   readImmersive,
@@ -158,7 +165,6 @@ export default function DesktopVariantNav() {
   // PNG 저장 진행 상태 — 큰 화면은 1초 남짓 걸려서 누른 티가 나야 한다.
   const [shooting, setShooting] = useState(false);
   const [showRuler, setShowRuler] = useState(true); // 목업 위 치수 눈금자 표시 여부
-  const [actualSize, setActualSize] = useState(false); // 배율 1:1 고정 여부
   const [compare, setCompare] = useState(false); // As Is(현재 앱) 나란히 비교 여부
   // 몇 개를 나란히 볼지(오른쪽 시안 포함). 3 이면 왼쪽에 비교 기기가 둘,
   // 4 면 셋이다(사용자 요청 2026-08-24 "최대 3개까지" → 2026-08-31 "4개까지").
@@ -214,11 +220,8 @@ export default function DesktopVariantNav() {
     document.documentElement.dataset.showRuler = showRuler ? "true" : "false";
   }, [showRuler]);
 
-  // 실제 사이즈(1:1) 여부를 문서 루트에 반영하고 배율을 다시 계산하게 한다.
-  useEffect(() => {
-    document.documentElement.dataset.actualSize = actualSize ? "true" : "false";
-    window.dispatchEvent(new Event("devicechange"));
-  }, [actualSize]);
+  // 지금 확대 배율(%) — 패널 아래 확대 줄에 적는다. 100% = 실제 크기(viewZoom.ts).
+  const zoom = useSyncExternalStore(subscribeViewZoom, readViewZoom, () => 1);
 
   // ?compare=1 이면 처음부터 비교 모드로 연다(platform·chrome 과 같은 방식).
   // 저장 방식은 이 쿼리로만 고른다 — 좌측 패널의 NVR/클라우드 스위치는 지웠다
@@ -467,11 +470,11 @@ export default function DesktopVariantNav() {
   })();
 
   // 현재 패널 폭을 문서 루트에 노출한다. 데스크톱에서 기기를 "패널을 뺀 영역"
-  // 기준 중앙에 배치하는 데 쓰인다(펼침 200px / 접힘 64px, CSS 와 동일).
+  // 기준 중앙에 배치하는 데 쓰인다(펼침 220px / 접힘 52px, CSS 와 동일).
   useEffect(() => {
     document.documentElement.style.setProperty(
       "--panel-w",
-      open ? "200px" : "64px",
+      open ? "220px" : "52px",
     );
     // 가용 폭이 바뀌므로 배율을 다시 계산하게 한다.
     window.dispatchEvent(new Event("devicechange"));
@@ -620,18 +623,22 @@ export default function DesktopVariantNav() {
               </div>
             );
           })}
-      <button
-        type="button"
-        className="dvn-toggle"
-        aria-expanded={open}
-        aria-label={open ? "메뉴 접기" : "메뉴 펼치기"}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="dvn-icon dvn-toggle-icon" aria-hidden>
-          {open ? "‹" : "☰"}
-        </span>
-        <span className="dvn-label">메뉴</span>
-      </button>
+      {/* 패널은 머리(제목 · 접기) – 목록(구르는 곳) – 발(확대 · 도구) 세 칸이다. 틀은
+          사용자가 준 다른 프로토타입에서 그대로 가져왔다(2026-12-31) — globals.css. */}
+      <div className="dvn-head">
+        <b className="dvn-title">에스원 CCTV</b>
+        <button
+          type="button"
+          className="dvn-toggle"
+          aria-expanded={open}
+          aria-label={open ? "메뉴 접기" : "메뉴 펼치기"}
+          title={open ? "메뉴 접기" : "메뉴 펼치기"}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? "‹" : "›"}
+        </button>
+      </div>
+      <div className="dvn-body">
 
       {/* 화면 시안 — 고를 게 하나뿐이면 그룹째 안 띄운다(사용자 지정 2026-12-30).
           VISIBLE_VARIANTS 에 안을 되돌리면 저절로 다시 나온다. */}
@@ -843,36 +850,41 @@ export default function DesktopVariantNav() {
         <span className="dvn-label">왼쪽으로 회전</span>
       </button>
 
-      {/* 맨 하단: 배율 1:1 고정 토글. 누르면 실제 사이즈, 다시 누르면 자동 맞춤. */}
-      <button
-        type="button"
-        className="dvn-actual-toggle"
-        data-active={actualSize}
-        title={actualSize ? "되돌리기" : "실제 사이즈로 보기"}
-        onClick={() => setActualSize((v) => !v)}
-      >
-        <span className="dvn-icon" aria-hidden>
-          {actualSize ? "↺" : "1:1"}
-        </span>
-        <span className="dvn-label">
-          {actualSize ? "되돌리기" : "실제 사이즈로 보기"}
-        </span>
-      </button>
+      </div>
 
+      <div className="dvn-foot">
+        {/* 확대 — 100% 가 실제 크기다. 가운데 숫자를 누르면 100% 로 돌아간다. */}
+        <div className="dvn-zoom" role="group" aria-label="확대">
+          <button type="button" title="축소 (-)" aria-label="축소" onClick={() => zoomStep(-1)}>
+            −
+          </button>
+          <button
+            type="button"
+            className="dvn-zoom-pct"
+            title="실제 크기(100%)로 (Shift+0)"
+            onClick={zoomReset}
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button type="button" title="확대 (+)" aria-label="확대" onClick={() => zoomStep(1)}>
+            +
+          </button>
+          <button type="button" title="화면에 맞춤 (Shift+1)" onClick={zoomFit}>
+            맞춤
+          </button>
+        </div>
+        <div className="dvn-tools">
       {/* 카메라 리스트 모션(Lottie JSON) 받기 — 사용자 요청 2026-10-02.
           원본은 96x96 40프레임 애니메이션 webp 였고, 래스터를 박는 대신 막대
           3개를 벡터로 다시 그린 것이 public/camera-list-motion.json 이다.
           <a download> 이라 버튼처럼 보이지만 클릭 핸들러가 없다. */}
       <a
-        className="dvn-actual-toggle dvn-download"
+        className="dvn-tool dvn-download"
         href="/camera-list-motion.json"
         download="camera-list-motion.json"
         title="카메라 리스트 모션 다운로드 (Lottie JSON)"
       >
-        <span className="dvn-icon" aria-hidden>
-          모션
-        </span>
-        <span className="dvn-label">카메라 리스트 모션 다운로드</span>
+        모션 받기
       </a>
 
       {/* PNG 저장 — 지금 보고 있는 화면을 앱 프레임 원본 크기로 받는다.
@@ -880,7 +892,7 @@ export default function DesktopVariantNav() {
           (사용자 요청 2026-08-26). 자세한 규칙은 captureShot.ts. */}
       <button
         type="button"
-        className="dvn-actual-toggle"
+        className="dvn-tool"
         data-active={shooting}
         disabled={shooting}
         title={shooting ? "PNG 만드는 중…" : "PNG 로 저장"}
@@ -893,18 +905,13 @@ export default function DesktopVariantNav() {
           }
         }}
       >
-        <span className="dvn-icon" aria-hidden>
-          {shooting ? "…" : "PNG"}
-        </span>
-        <span className="dvn-label">
-          {shooting ? "만드는 중…" : "PNG 로 저장"}
-        </span>
+        {shooting ? "만드는 중…" : "PNG 저장"}
       </button>
 
       {/* 비교하기: 시안 왼쪽에 하나를 더 나란히 놓는다(기본 As Is). */}
       <button
         type="button"
-        className="dvn-compare-toggle"
+        className="dvn-tool"
         data-active={compare}
         title={compare ? "비교 닫기" : "비교하기"}
         onClick={() => {
@@ -916,10 +923,7 @@ export default function DesktopVariantNav() {
           if (next) setAsisOnly(false);
         }}
       >
-        <span className="dvn-icon" aria-hidden>
-          ⇆
-        </span>
-        <span className="dvn-label">비교하기</span>
+        비교하기
       </button>
       {/* 몇 개를 나란히 볼지 — 비교하기를 켰을 때만. 저장 방식과 같은 세그먼트
           룩이라 접힘(64px) 레일에서도 숫자만으로 읽힌다. */}
@@ -946,16 +950,18 @@ export default function DesktopVariantNav() {
 
 
       {/* 목업 위 치수 눈금자 표시 온/오프. */}
-      <label className="dvn-ruler-toggle" title="치수 표시">
-        <span className="dvn-icon">
-          <input
-            type="checkbox"
-            checked={showRuler}
-            onChange={(e) => setShowRuler(e.target.checked)}
-          />
-        </span>
-        <span className="dvn-label">치수 표시</span>
-      </label>
+          <button
+            type="button"
+            className="dvn-tool"
+            data-active={showRuler}
+            aria-pressed={showRuler}
+            title="치수 표시"
+            onClick={() => setShowRuler((v) => !v)}
+          >
+            치수 표시
+          </button>
+        </div>
+      </div>
     </nav>
   );
 }

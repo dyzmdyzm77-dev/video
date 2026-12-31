@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import "./globals.css";
 import DesktopVariantNav from "./components/DesktopVariantNav";
 import DeviceScaler from "./components/DeviceScaler";
+import ViewPanZoom from "./components/ViewPanZoom";
 import DeviceResizer from "./components/DeviceResizer";
 import AsIsPanel from "./components/AsIsPanel";
 import DebugHud from "./components/DebugHud";
@@ -72,6 +73,8 @@ export default function RootLayout({
         </Suspense>
         {children}
         <DeviceScaler />
+        {/* 캔버스 확대 · 이동(휠 · 스페이스 끌기 · 단축키). 데스크톱 미리보기 전용. */}
+        <ViewPanZoom />
         <DesktopVariantNav />
         {/* 세로에서 잰 상태바 높이를 --status-h 로 내보낸다(가로에서 그만큼 비운다). */}
         <StatusInset />

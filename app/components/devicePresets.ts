@@ -106,12 +106,14 @@ export const DEVICES: DevicePreset[] = [
     chip: "폴드 펼침", mm: 161.4, mmH: 123.9, zfold: "open",
   },
   {
+    // 몸체 치수(삼성 사양, 펼침): 143.2×158.4mm.
     w: 750, h: 832, r: 13, m: 10, label: "750px", sub: "Z Fold 8 울트라",
-    chip: "울트라",
+    chip: "울트라", mm: 143.2, mmH: 158.4,
   },
   {
+    // 몸체 치수(삼성 사양, 펼침): 214.1×159.2mm.
     w: 1080, h: 792, r: 13, m: 30, label: "1080px", sub: "Z TriFold",
-    chip: "트라이폴드",
+    chip: "트라이폴드", mm: 214.1, mmH: 159.2,
   },
   // iPhone Duo — 폴드와 달리 뷰포트가 아니라 화면 전체 포인트다(iOS 는 safe area 로
   // 뺀다). 접힘은 패널 1398×2034 ÷ 3 = 466×678. 펼침은 패널(2670×1878) ÷ 3 =

@@ -372,8 +372,9 @@ body {
 @media (hover: hover) and (pointer: fine) {
   /* 배경 회색은 html 에 둔다. 그래야 목업(z-index:-1)이 이 배경 위·모든 콘텐츠
      아래(맨 뒤 레이어)에 안정적으로 깔린다. body 를 회색으로 두면 목업을 덮어버림. */
+  /* 캔버스 색은 왼쪽 패널과 같은 틀의 값이다(#3a3a3a — 아래 '왼쪽 패널' 주석). */
   html {
-    background: #e5e5e5;
+    background: #3a3a3a;
   }
   body {
     display: flex;
@@ -383,7 +384,7 @@ body {
     align-items: flex-end;
     justify-content: flex-start;
     background: transparent;
-    padding-left: var(--device-left, calc(var(--panel-w, 200px) + 40px));
+    padding-left: var(--device-left, calc(var(--panel-w, 220px) + 40px));
     padding-bottom: var(--device-bottom-pad, 40px);
     transition:
       padding-left 0.22s ease,
@@ -431,7 +432,7 @@ body {
       var(--device-bottom-pad, 40px) - var(--device-margin, 10px) *
         var(--device-scale, 1)
     );
-    left: var(--device-left, calc(var(--panel-w, 200px) + 40px));
+    left: var(--device-left, calc(var(--panel-w, 220px) + 40px));
     transform-origin: 0 100%;
     transform: scale(var(--device-scale, 1))
       translate(calc(-1 * var(--device-margin, 10px)), 0);
@@ -522,6 +523,7 @@ body {
     position: absolute;
     inset: 0;
     transform: none;
+    translate: none;
   }
   [data-fold-clone],
   [data-fold-clone] * {
@@ -699,9 +701,10 @@ body {
     height: 26px;
     padding: 0 11px;
     border-radius: 13px;
-    border: 1px solid #e0e0e0;
-    background: #ffffff;
-    color: #6b6b6b;
+    /* 어두운 캔버스 위 — 패널 단추와 같은 톤(테두리 #555), 고른 칩만 흰 바탕. */
+    border: 1px solid #555555;
+    background: #2c2c2c;
+    color: #ffffffe6;
     font-size: 12px;
     font-weight: 600;
     line-height: 1;
@@ -713,13 +716,12 @@ body {
       border-color 0.15s ease;
   }
   .dpc-chip:hover {
-    border-color: #c8c8c8;
-    color: #333333;
+    background: #383838;
   }
   .dpc-chip[data-active="true"] {
-    background: #111111;
-    border-color: #111111;
-    color: #ffffff;
+    background: #ffffff;
+    border-color: #ffffff;
+    color: #111111;
   }
   /* 해상도 드롭다운 — 칩 줄 맨 끝. 프리셋이 열 개라 칩으로 늘어놓으면 줄이
      두세 겹이 돼 눈금자·기기를 덮는다(위쪽 여유는 TOP_CHROME 92px 뿐).
@@ -729,12 +731,12 @@ body {
     max-width: 132px;
     padding: 0 22px 0 11px;
     border-radius: 13px;
-    border: 1px solid #e0e0e0;
+    border: 1px solid #555555;
     background:
-      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'><path d='M1 1l3 3 3-3' fill='none' stroke='%236b6b6b' stroke-width='1.2'/></svg>")
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'><path d='M1 1l3 3 3-3' fill='none' stroke='%23d9d9d9' stroke-width='1.2'/></svg>")
         no-repeat right 9px center,
-      #ffffff;
-    color: #6b6b6b;
+      #2c2c2c;
+    color: #ffffffe6;
     font-size: 12px;
     font-weight: 600;
     line-height: 1;
@@ -748,14 +750,13 @@ body {
       border-color 0.15s ease;
   }
   .dpc-select:hover {
-    border-color: #c8c8c8;
-    color: #333333;
+    background-color: #383838;
   }
   /* 시안과 다른 해상도를 못 박아 둔 자리는 칩처럼 강조해, 어느 기기가 따로
      노는지 한눈에 보이게 한다. */
   .dpc-select[data-pinned="true"] {
-    border-color: #111111;
-    color: #111111;
+    border-color: #ffffff;
+    color: #ffffff;
   }
   /* 치수 눈금자를 꺼도 칩은 남긴다(사용자 요청) — 눈금자는 '보조 정보'지만
      칩은 화면을 바꾸는 조작이라 늘 손에 닿아야 한다. */
@@ -777,7 +778,7 @@ body {
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    color: #111111;
+    color: #ffffffb3;
   }
   .device-ruler-label {
     font-size: 12px;
@@ -790,7 +791,7 @@ body {
     position: relative;
     width: 100%;
     height: 0;
-    border-top: 1px solid #111111;
+    border-top: 1px solid #ffffffb3;
   }
   /* 양끝 세로선(끝단 바, 1px). */
   .device-ruler-line::before,
@@ -800,7 +801,7 @@ body {
     top: -5px;
     width: 1px;
     height: 10px;
-    background: #111111;
+    background: #ffffffb3;
   }
   .device-ruler-line::before {
     left: 0;
@@ -817,11 +818,11 @@ body {
   }
   .device-ruler-arrow.dra-left {
     left: 0;
-    border-right: 6px solid #111111;
+    border-right: 6px solid #ffffffb3;
   }
   .device-ruler-arrow.dra-right {
     right: 0;
-    border-left: 6px solid #111111;
+    border-left: 6px solid #ffffffb3;
   }
 
   /* 위치·크기는 JS(DeviceResizer)가 실제 프레임 가장자리에 맞춰 설정한다.
@@ -860,353 +861,192 @@ body {
     z-index: 16;
   }
 
-  /* 화면 왼쪽 가장자리에 붙는 LNB 패널(좌측 레일). 전체 높이, 흰 패널.
-     펼침 200px / 접힘 64px(아이콘 레일)로 슬라이드된다. */
-  /* 글자 크기는 세 단뿐이다(사용자 지정 2026-08-27) — 예전엔 11·12·13·14·15 가
-     한 패널에 섞여 있었고, 15/14/13 은 같은 위계인데 값만 갈린 것이었다.
-       · 11 — 그룹 제목(화면 시안 · 해상도)과 비율 표기. 라벨이라 작다.
-       · 12 — 고르고 누르는 것 전부(목록 · 세그먼트 · 토글 · 액션 · 입력).
-       · 13 — 패널 제목('메뉴') 하나. 한 단 위라 패널의 머리라는 게 읽힌다.
-     기호(☰ · ⟲)만 16 이다 — 글자가 아니라 그림이라 같은 12 면 작아 보인다.
-     접힘 레일의 짧은 토큰(현행 · A-1 · 360 · PNG)은 펼침 항목과 같은 12 고,
-     세그먼트 토큰만 10 이다(36px 레일에 '클라우드'가 들어가야 한다). */
+  /* ── 왼쪽 패널 ────────────────────────────────────────────────────────
+     틀은 사용자가 준 다른 프로토타입(블루스캔)에서 그대로 가져왔다(사용자 지정
+     2026-12-31: "구조 색상이랑 텍스트를 이 틀로"). 거기 값이 기준이다:
+       · 폭 220(접으면 52) · 바탕 #2c2c2c · 선 #444 · 글자 #ffffffe6 · 보조 글자
+         #ffffffb3 · 올리면/고르면 #383838(둥글기 5) · 캔버스 #3a3a3a
+       · 머리 56(제목 12 · 굵기 600) – 목록(한 줄 24 · 글자 10) – 발(확대 줄 · 도구,
+         단추 높이 28 · 테두리 #555 · 둥글기 6)
+     접으면 접기 단추만 남는다(예전의 짧은 토큰 레일은 없앴다).
+     안의 fixed 자식(.device-preset-chips)은 패널에 안 잘린다 — nav 에 transform 이
+     없어서다. */
   .desktop-variant-nav {
     display: flex;
     flex-direction: column;
-    align-items: stretch;
-    gap: 4px;
     position: fixed;
     top: 0;
     left: 0;
     bottom: 0;
-    width: 200px;
-    padding: 20px 14px;
-    background: #ffffff;
-    border-right: 1px solid #e5e5e5;
-    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.04);
+    width: 220px;
+    background: #2c2c2c;
+    border-right: 1px solid #444444;
+    color: #ffffffe6;
+    font-size: 10px;
     z-index: 10;
-    /* 가로는 못 넘긴다 — 64px 레일로 줄어드는 동안 라벨이 밖으로 새면 안 된다.
-       세로는 넘치면 굴린다: 그룹 셋이 다 펼쳐진 900px 높이에서 아래 액션 줄
-       (PNG 로 저장 · 비교하기 · 치수 표시)이 패널 밖으로 잘려 안 보였다.
-       그룹 접기(아코디언)가 본래 해법이고 이건 그래도 안 들어갈 때의 바닥이다.
-       자식 중 fixed 인 시안 칩(.device-preset-chips)은 스크롤 컨테이너에
-       안 잘린다 — nav 에 transform 이 없어서다(위 주석과 같은 이유). */
-    overflow-x: hidden;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    transition: width 0.22s ease;
+    transition: width 0.2s ease;
   }
   .desktop-variant-nav[data-open="false"] {
-    width: 64px;
+    width: 52px;
+  }
+  .desktop-variant-nav button,
+  .desktop-variant-nav a,
+  .desktop-variant-nav input {
+    font: inherit;
   }
 
-  /* 짧은 토큰(A/B/C · 360/480…): 접힘 상태에서만 보이는 플레인 텍스트. */
-  .desktop-variant-nav .dvn-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  /* 머리 — 제목과 접기 단추. */
+  .desktop-variant-nav .dvn-head {
     flex: none;
-    min-width: 28px;
-    font-size: 12px;
-    font-weight: 700;
-    line-height: 1;
-  }
-  /* 펼침 상태에선 목록의 짧은 토큰을 숨긴다(라벨만 텍스트로). */
-  .desktop-variant-nav[data-open="true"] .dvn-list .dvn-icon {
-    display: none;
-  }
-  /* 라벨: 펼침 상태에서만 보인다. */
-  .desktop-variant-nav .dvn-label {
-    white-space: nowrap;
-    transition: opacity 0.15s ease;
-  }
-  .desktop-variant-nav[data-open="false"] .dvn-label {
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  /* 상단 접기/펼치기 토글. */
-  .desktop-variant-nav .dvn-toggle {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 2px;
-    border: none;
-    background: transparent;
-    color: #525252;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  .desktop-variant-nav .dvn-toggle-icon {
-    font-size: 16px;
-    color: #525252;
-    transition: color 0.15s ease;
-  }
-  .desktop-variant-nav .dvn-toggle:hover .dvn-toggle-icon {
-    color: #171717;
-  }
-
-  /* 그룹 제목(화면 시안 / 해상도). 펼침 상태에서만 보인다.
-     제목 줄 자체가 그 아래 묶음을 여닫는 손잡이다(아코디언) — 오른쪽 끝
-     삼각형이 지금 펼쳐졌는지 접혔는지를 말한다. */
-  .desktop-variant-nav .dvn-group-title {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 6px;
-    width: 100%;
-    margin: 18px 0 2px;
-    padding: 0 4px;
-    border: none;
+    height: 56px;
+    padding: 0 8px 0 18px;
+    border-bottom: 1px solid #444444;
+  }
+  .desktop-variant-nav .dvn-title {
+    overflow: hidden;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .desktop-variant-nav .dvn-toggle {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 5px;
     background: transparent;
-    color: #000000;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
+    color: #ffffffe6;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .desktop-variant-nav .dvn-toggle:hover {
+    background: #383838;
+  }
+  .desktop-variant-nav[data-open="false"] .dvn-head {
+    padding: 0 8px;
+    justify-content: center;
+  }
+  .desktop-variant-nav[data-open="false"] :is(.dvn-title, .dvn-body, .dvn-foot) {
+    display: none;
+  }
+
+  /* 목록 — 넘치면 여기만 구른다. */
+  .desktop-variant-nav .dvn-body {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 8px 8px 24px;
+    scrollbar-width: thin;
+    scrollbar-color: #555 transparent;
+  }
+  /* 짧은 토큰(예전 접힘 레일용)은 안 쓴다. */
+  .desktop-variant-nav .dvn-icon {
+    display: none;
+  }
+  .desktop-variant-nav .dvn-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 그룹 제목(화면 시안 · 해상도) — 줄 자체가 그 묶음을 여닫는 손잡이다. 꺾쇠는
+     글자 앞(펼침 = 아래, 접힘 = 오른쪽). */
+  .desktop-variant-nav .dvn-group-title {
+    flex: none;
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    width: 100%;
+    height: 24px;
+    padding: 0 8px 0 0;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #ffffff;
+    font-weight: 600;
     text-align: left;
     cursor: pointer;
   }
-  /* 접기 꺾쇠. 글자 삼각형(▾)이 아니라 SVG 다(사용자 지적 2026-10-02 "너무
-     작아" ×2) — ▾ 는 폰트가 em 박스 안에 작게 그리는 글리프라 font-size 를
-     9 → 15 로 올려도 실제 그림은 그 절반도 안 됐다. SVG 면 16 이 그대로 16 이고
-     굵기(2.2)도 직접 잡힌다.
-     펼침이 아래 꺾쇠, 접힘은 -90° 돌려 오른쪽 — 모양이 하나라 상태가 각도로만
-     갈리니 도는 게 그대로 읽힌다. */
+  .desktop-variant-nav .dvn-group-title:hover {
+    background: #383838;
+  }
   .desktop-variant-nav .dvn-fold {
-    display: inline-flex;
     flex: none;
-    color: #737373;
-    transition:
-      transform 0.18s ease,
-      color 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    color: #ffffff80;
+    transition: transform 0.12s;
+  }
+  .desktop-variant-nav .dvn-fold svg {
+    width: 12px;
+    height: 12px;
   }
   .desktop-variant-nav .dvn-fold[data-folded="true"] {
     transform: rotate(-90deg);
   }
   .desktop-variant-nav .dvn-group-title:hover .dvn-fold {
-    color: #000000;
-  }
-  /* 접힘(64px) 레일에선 제목이 1px 로 눌려 안 보인다 — 보이지도 않는 걸
-     누르는 일이 없게 클릭도 막는다(펴는 손잡이는 상단 ☰ 하나뿐이다). */
-  .desktop-variant-nav[data-open="false"] .dvn-group-title {
-    margin: 14px 0 0;
-    height: 1px;
-    overflow: hidden;
-    pointer-events: none;
+    color: #ffffffe6;
   }
 
-  /* 메뉴 목록. */
+  /* 목록 항목 — 한 줄 24. 실기기 프리셋은 두 줄이다(이름 / 실제 크기 · 뷰포트 —
+     사용자 지정 2026-09-04: 표시 기준은 실제 값, 뷰포트는 기기별로 따로). */
   .desktop-variant-nav .dvn-list {
     display: flex;
     flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
     margin: 0;
-    padding: 6px 0 0;
+    padding: 0;
     list-style: none;
   }
-  /* 플레인 텍스트 버튼. 활성=검정, 비활성=그레이. 짧은 토큰/라벨 모두 색 상속. */
   .desktop-variant-nav .dvn-list button {
     display: flex;
     align-items: center;
-    gap: 6px;
     width: 100%;
-    padding: 4px 2px;
-    border: none;
+    min-height: 24px;
+    padding: 4px 8px 4px 22px;
+    border: 0;
+    border-radius: 5px;
     background: transparent;
-    color: #a3a3a3;
-    font-size: 12px;
-    font-weight: 600;
+    color: #ffffffe6;
+    font-weight: 400;
+    line-height: 1.3;
     text-align: left;
     cursor: pointer;
-    transition: color 0.15s ease;
   }
   .desktop-variant-nav .dvn-list button:hover {
-    color: #737373;
+    background: #383838;
   }
   .desktop-variant-nav .dvn-list button[data-active="true"] {
-    color: #000000;
+    background: #383838;
+    color: #ffffff;
+    font-weight: 600;
   }
-
-  /* 실기기 프리셋은 두 줄이다 — 위는 기기 이름, 아래는 '실제 크기 · 뷰포트'.
-     한 줄로 붙이면 좁은 패널(약 165px)에서 잘린다(사용자 지정 2026-09-04:
-     표시 기준은 실제 값, 뷰포트는 따로). 목록 항목은 가운데 정렬이라
-     두 줄이 되면 아이콘 숫자가 가운데로 오는데, 그대로 두면 맞는다. */
   .desktop-variant-nav .dvn-sub {
     display: block;
-    margin-top: 1px;
-    font-size: 10px;
-    font-weight: 500;
-    letter-spacing: -0.01em;
-    opacity: 0.6;
+    overflow: hidden;
+    color: #ffffffb3;
+    font-weight: 400;
+    text-overflow: ellipsis;
   }
 
-  /* 해상도 짧은 토큰은 숫자(360/1080 등)라 자간만 좁힌다 — 크기는 공통 12 다. */
-  .desktop-variant-nav .dvn-icon-num {
-    letter-spacing: -0.02em;
-  }
-
-  /* 세그먼트 — 지금은 비교 개수(2 · 3 · 4개)가 쓴다. 하나만 켜지는
-     알약 스위치라 목록(dvn-list)과 다르게 생겼다: 목록은 항목이 계속 늘어나는
-     것이고 이건 몇 개로 정해져 있어, 다 보이면서 고른 쪽이 눌린 것처럼 보여야 한다.
-     접힘(64px) 레일에선 나란히 놓을 폭이 없어 세로로 쌓는다. */
-  .desktop-variant-nav .dvn-seg {
-    display: flex;
-    gap: 2px;
-    margin-top: 6px;
-    padding: 2px;
-    border-radius: 8px;
-    background: #f5f5f5;
-  }
-  .desktop-variant-nav[data-open="false"] .dvn-seg {
-    flex-direction: column;
-  }
-  .desktop-variant-nav .dvn-seg-btn {
-    display: flex;
-    flex: 1 1 0;
-    align-items: center;
-    justify-content: center;
-    min-width: 0;
-    padding: 5px 2px;
-    border: none;
-    border-radius: 6px;
-    background: transparent;
-    color: #a3a3a3;
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-      color 0.15s ease,
-      background 0.15s ease;
-  }
-  .desktop-variant-nav .dvn-seg-btn:hover {
-    color: #737373;
-  }
-  .desktop-variant-nav .dvn-seg-btn[data-active="true"] {
-    background: #ffffff;
-    color: #000000;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  }
-  /* 펼침이면 라벨만, 접힘이면 짧은 토큰만. 토큰은 36px 레일에 들어가야 해서
-     기본 dvn-icon(12px/min-width 28)보다 작고 좁게 다시 잡는다. */
-  .desktop-variant-nav[data-open="true"] .dvn-seg .dvn-icon {
-    display: none;
-  }
-  .desktop-variant-nav .dvn-seg .dvn-icon {
-    min-width: 0;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  /* 접힘일 때 라벨은 자리까지 빼야 한다. 패널 공통 규칙은 opacity 만 0 으로
-     낮추는데(펼칠 때 페이드 인), 여기선 칸이 35px 라 안 보이는 '클라우드'가
-     그대로 폭을 먹어 가운데 정렬된 토큰이 패널 밖으로 밀려났었다. */
-  .desktop-variant-nav[data-open="false"] .dvn-seg .dvn-label {
-    display: none;
-  }
-
-  /* 패널 맨 하단 그룹 첫 줄: 배율 1:1 고정 토글(치수 표시 위). */
-  .desktop-variant-nav .dvn-actual-toggle {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: auto;
-    padding: 4px 2px;
-    border: none;
-    background: transparent;
-    color: #525252;
-    font-size: 12px;
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-    transition: color 0.15s ease;
-  }
-  .desktop-variant-nav .dvn-actual-toggle:hover,
-  .desktop-variant-nav .dvn-actual-toggle[data-active="true"] {
-    color: #000000;
-  }
-  /* margin-top:auto 는 '하단 그룹을 바닥으로 민다'는 뜻이라 그룹의 첫 줄에만
-     걸려야 한다. 같은 클래스를 쓰는 줄이 여럿이면 남는 세로가 그 수만큼
-     쪼개져 줄 사이가 벌어진다(실제 사이즈 / 모션 받기 / PNG 로 저장). */
-  .desktop-variant-nav .dvn-actual-toggle + .dvn-actual-toggle {
-    margin-top: 0;
-  }
-  /* 모션 받기는 <a> 라 버튼 기본값이 없다 — 밑줄만 지우면 나머지는 같다. */
-  .desktop-variant-nav .dvn-download {
-    text-decoration: none;
-  }
-  /* 라벨이 패널에서 가장 길다(13자). 200px 패널에서 한 줄에 겨우 들어가므로
-     자간만 조금 좁혀 둔다 — 넘치면 nav 가 가로로 잘라 버린다. */
-  .desktop-variant-nav .dvn-download .dvn-label {
-    letter-spacing: -0.02em;
-  }
-  /* 접힘 상태용 짧은 토큰(1:1/↺)은 숫자라 폰트를 작게. 펼침 상태에선 숨긴다. */
-  .desktop-variant-nav .dvn-actual-toggle .dvn-icon {
-    font-size: 12px;
-    letter-spacing: -0.02em;
-  }
-  .desktop-variant-nav[data-open="true"] .dvn-actual-toggle .dvn-icon {
-    display: none;
-  }
-
-  /* 왼쪽으로 회전 버튼 — 커스텀 입력 바로 아래(해상도 그룹). 스타일은
-     실제 사이즈 토글과 동일하되 하단으로 밀지 않는다(margin-top:auto 없음). */
-  .desktop-variant-nav .dvn-rotate-toggle {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 8px;
-    padding: 4px 2px;
-    border: none;
-    background: transparent;
-    color: #525252;
-    font-size: 12px;
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-    transition: color 0.15s ease;
-  }
-  .desktop-variant-nav .dvn-rotate-toggle:hover {
-    color: #000000;
-  }
-  .desktop-variant-nav .dvn-rotate-toggle .dvn-icon {
-    font-size: 16px;
-  }
-  .desktop-variant-nav[data-open="true"] .dvn-rotate-toggle .dvn-icon {
-    display: none;
-  }
-
-  /* 치수 눈금자 표시 체크박스. */
-  .desktop-variant-nav .dvn-ruler-toggle {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 2px;
-    color: #525252;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .desktop-variant-nav .dvn-ruler-toggle input {
-    width: 15px;
-    height: 15px;
-    accent-color: #111111;
-    cursor: pointer;
-  }
-  /* 체크 해제 시 목업 위 치수 눈금자를 숨긴다. */
-  html[data-show-ruler="false"] .device-ruler {
-    display: none;
-  }
-
-  /* 직접 입력(커스텀 해상도) — 펼침 상태에서만. 접히면 입력창은 숨긴다. */
+  /* 직접 입력 — 가로 × 세로. */
   .desktop-variant-nav .dvn-custom {
+    flex: none;
     margin-top: 6px;
-    padding: 0 4px;
-  }
-  .desktop-variant-nav[data-open="false"] .dvn-custom {
-    display: none;
+    padding: 0 8px 0 22px;
   }
   .desktop-variant-nav .dvn-custom-row {
     display: flex;
@@ -1214,19 +1054,20 @@ body {
     gap: 4px;
   }
   .desktop-variant-nav .dvn-custom-input {
-    width: 100%;
+    flex: 1 1 0;
     min-width: 0;
-    height: 28px;
+    height: 24px;
     padding: 0 6px;
-    border: 1px solid #e0e0e0;
-    border-radius: 6px;
-    background: #fafafa;
-    color: #171717;
-    font-size: 12px;
-    font-weight: 600;
+    border: 1px solid #555555;
+    border-radius: 5px;
+    background: transparent;
+    color: #ffffffe6;
     text-align: center;
     -moz-appearance: textfield;
     appearance: textfield;
+  }
+  .desktop-variant-nav .dvn-custom-input::placeholder {
+    color: #ffffff80;
   }
   .desktop-variant-nav .dvn-custom-input::-webkit-outer-spin-button,
   .desktop-variant-nav .dvn-custom-input::-webkit-inner-spin-button {
@@ -1235,57 +1076,169 @@ body {
   }
   .desktop-variant-nav .dvn-custom-input:focus {
     outline: none;
-    border-color: #1d6ceb;
-    background: #ffffff;
+    border-color: #ffffffb3;
   }
   .desktop-variant-nav .dvn-custom-x {
     flex: none;
-    color: #9e9e9e;
-    font-size: 12px;
+    color: #ffffff80;
   }
   .desktop-variant-nav .dvn-custom-apply {
     flex: none;
-    height: 28px;
-    padding: 0 10px;
-    border: none;
-    border-radius: 6px;
-    background: #1d6ceb;
-    color: #ffffff;
-    font-size: 12px;
-    font-weight: 700;
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid #555555;
+    border-radius: 5px;
+    background: transparent;
+    color: #ffffffe6;
     cursor: pointer;
   }
   .desktop-variant-nav .dvn-custom-apply:hover {
-    background: #1a5fd0;
+    background: #383838;
   }
   .desktop-variant-nav .dvn-custom-ratio {
-    margin: 5px 0 0;
-    color: #9e9e9e;
-    font-size: 11px;
-    font-weight: 600;
+    margin: 4px 0 0;
+    color: #ffffff80;
   }
 
-  /* 비교하기 토글(치수 표시 바로 위). 실제 사이즈 토글과 같은 룩. */
-  .desktop-variant-nav .dvn-compare-toggle {
+  /* 왼쪽으로 회전 — 목록의 한 줄. */
+  .desktop-variant-nav .dvn-rotate-toggle {
+    flex: none;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 24px;
+    margin-top: 6px;
+    padding: 0 8px 0 22px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #ffffffe6;
+    text-align: left;
+    cursor: pointer;
+  }
+  .desktop-variant-nav .dvn-rotate-toggle:hover,
+  .desktop-variant-nav .dvn-rotate-toggle[data-active="true"] {
+    background: #383838;
+    color: #ffffff;
+  }
+
+  /* 발 — 확대 줄(− % + 맞춤)과 도구 단추들. */
+  .desktop-variant-nav .dvn-foot {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 8px 12px;
+    border-top: 1px solid #444444;
+  }
+  .desktop-variant-nav .dvn-zoom {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 2px;
-    border: none;
+  }
+  .desktop-variant-nav .dvn-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .desktop-variant-nav :is(.dvn-zoom button, .dvn-tool) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid #555555;
+    border-radius: 6px;
     background: transparent;
-    color: #525252;
-    font-size: 12px;
-    font-weight: 600;
-    text-align: left;
+    color: #ffffffe6;
+    font-weight: 400;
+    text-decoration: none;
+    white-space: nowrap;
     cursor: pointer;
-    transition: color 0.15s ease;
   }
-  .desktop-variant-nav .dvn-compare-toggle:hover,
-  .desktop-variant-nav .dvn-compare-toggle[data-active="true"] {
-    color: #000000;
+  .desktop-variant-nav :is(.dvn-zoom button, .dvn-tool):hover,
+  .desktop-variant-nav .dvn-tool[data-active="true"] {
+    background: #383838;
   }
-  .desktop-variant-nav[data-open="true"] .dvn-compare-toggle .dvn-icon {
+  .desktop-variant-nav .dvn-tool[data-active="true"] {
+    border-color: #ffffffb3;
+    color: #ffffff;
+  }
+  .desktop-variant-nav .dvn-tool:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  /* 가운데 숫자는 테두리 없이 — 누르면 100%. */
+  .desktop-variant-nav .dvn-zoom .dvn-zoom-pct {
+    flex: 1;
+    border-color: transparent;
+    font-weight: 500;
+  }
+
+  /* 비교 개수(2 · 3 · 4개) — 하나만 켜지는 세그먼트. 도구 줄 맨 아래 한 줄. */
+  .desktop-variant-nav .dvn-seg {
+    order: 9;
+    flex: 1 1 100%;
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid #555555;
+    border-radius: 6px;
+  }
+  .desktop-variant-nav .dvn-seg-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 22px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #ffffffb3;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .desktop-variant-nav .dvn-seg-btn:hover {
+    color: #ffffff;
+  }
+  .desktop-variant-nav .dvn-seg-btn[data-active="true"] {
+    background: #383838;
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  /* ── 캔버스 확대 · 이동(viewZoom.ts) ─────────────────────────────────
+     이동은 목업 요소들의 translate 로 한다(배율은 DeviceScaler 가 --device-scale 에
+     곱한다). translate 는 transform 과 따로 노는 속성이라 기존 scale · 회전 규칙을
+     안 건드리고, 전환 목록에도 없어 끄는 대로 바로 따라온다.
+     비교 자리 안의 화면(.asis-frame 안)과 접고 펴는 전환의 복제본은 뺀다 — 바깥
+     요소가 이미 옮겨져 있어 두 번 밀린다. 칩 줄은 위에 붙어 있고 가로로만 따라간다. */
+  .device-frame,
+  .asis-frame,
+  .app-safe-frame:not(.asis-frame .app-safe-frame, [data-fold-clone]) {
+    translate: var(--view-x, 0px) var(--view-y, 0px);
+  }
+  .device-preset-chips {
+    translate: var(--view-x, 0px) 0;
+  }
+  /* 휠을 굴리거나 끄는 동안은 목업의 전환(0.22s)을 끈다 — 켜 두면 한 박자 늦게 온다. */
+  html[data-zooming="true"] body,
+  html[data-zooming="true"] :is(.device-frame, .app-safe-frame, .asis-frame, .asis-screen),
+  html[data-zooming="true"] :is(.device-frame, .asis-frame)::after {
+    transition: none !important;
+  }
+  /* 스페이스를 누르고 있는 동안 캔버스를 덮어 끌기를 받는 덮개(ViewPanZoom). */
+  .view-pan-cover {
     display: none;
+    position: fixed;
+    inset: 0 0 0 var(--panel-w, 220px);
+    z-index: 20;
+    cursor: grab;
+  }
+  .view-pan-cover:is([data-on="true"], [data-drag="true"]) {
+    display: block;
+  }
+  .view-pan-cover[data-drag="true"] {
+    cursor: grabbing;
   }
 
   /* As Is(현재 앱) 비교 패널 — 시안 기기 왼쪽에 나란히.
@@ -1487,7 +1440,7 @@ body {
     z-index: 2;
     font-size: 14px;
     font-weight: 400;
-    color: #000000;
+    color: #ffffffe6;
     white-space: nowrap;
   }
   .device-caption {

@@ -154,6 +154,8 @@ export async function captureShot(): Promise<{ url: string; name: string }[]> {
     // 기준으로 잡기 때문이다(프레임 = 캡처 박스라 같은 자리).
     style: {
       transform: "none",
+      // 캔버스를 끌어 옮긴 값(viewZoom.ts)도 지운다 — 복제본이 캡처 박스 밖으로 밀린다.
+      translate: "none",
       transformOrigin: "top left",
       position: "static",
     },
