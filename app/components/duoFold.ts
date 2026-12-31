@@ -47,8 +47,19 @@ const MIN_LIGHT = 0.1;
  * 넘어갈 때 잠깐 두껍게 튀어나오게 보인다"). 덮개가 모로 설 때 그 끝이 눈에 가장
  * 가까워 1/(1 − 1/EYE) 배로 커지는데, 6 이면 1.2 배라 금속 옆면이 몸체 위아래로
  * 9% 씩 삐져나오고 끝이 몸체보다 빨리 쓸려 갔다. 12 면 1.09 배 — 절반 아래다.
+ * 그래도 남았다(같은 날 다시: "듀오 옆에 띠 같은 게 두껍게 보이는데, 넘어갈 때").
+ * 한 프레임씩 찍어 재 보니 덮개가 모로 설 때 금속 옆면이 몸체 윤곽 위아래로 20px
+ * 씩 솟아 있었다(몸체 세로 720px 기준). 48 이면 1.02 배 — 7px 안쪽이라 윤곽 안에
+ * 머문다. 정면에서 보는 목업이라 원근이 세면 옆면만 따로 노는 것처럼 보인다.
  */
-const EYE = 12;
+const EYE = 48;
+/**
+ * 옆면을 그리는 두께의 배율. 제 두께(반쪽 5.5mm)대로 그리면 덮개가 모로 서는 순간
+ * 옆면이 34px 띠로 서서, 평소 4px 인 테에 비해 갑자기 두꺼워 보인다(위와 같은 지적).
+ * 실물은 비스듬히 보니 그 두께가 자연스럽지만 여긴 정면이라 그대로 드러난다.
+ * 기기 크기는 건드리지 않는다 — 전환 중 옆면에만 쓴다.
+ */
+const THICK_DRAW = 0.6;
 /**
  * 폴리시드 티타늄의 반사 — 면이 시선에서 돌아선 각(도)별 밝기(0~1).
  *
@@ -175,7 +186,7 @@ function readPose(frame: HTMLElement): Pose {
     rHinge: v("--device-radius-hinge") * k,
     rScreen: v("--screen-radius") * k,
     rScreenHinge: v("--screen-radius-hinge") * k,
-    thick: (body.thickMm / (v("--device-mm-per-dp") || 0.165)) * k,
+    thick: ((body.thickMm * THICK_DRAW) / (v("--device-mm-per-dp") || 0.165)) * k,
     left: r.left - m,
     bottom: r.bottom + m,
     bw: r.width + m * 2,
