@@ -65,7 +65,22 @@ export type DevicePreset = {
   mmH?: number;
   /** iPhone Duo 의 자세 — 둘 사이를 오갈 때 접고 펴는 전환을 보여준다(duoFold.ts). */
   duo?: "folded" | "open";
+  /** Z Fold 8 의 자세 — Duo 처럼 접고 펴는 전환을 보여준다(사용자 요청 2026-12-31).
+   *  duo 와 따로 둔다: duo 는 목업 몸체 색(티타늄)·레일까지 가르는 값이다. */
+  zfold?: "folded" | "open";
 };
+
+/** 접고 펴는 전환이 그릴 몸체(duoFold.ts 의 BODIES). */
+export type FoldBody = "duo" | "zfold8";
+/** 접는 기기면 어느 몸체의 어느 자세인가. 같은 몸체의 접힘 ↔ 펼침끼리만 전환한다. */
+export const presetFold = (
+  d?: DevicePreset,
+): { body: FoldBody; pose: "folded" | "open" } | null =>
+  d?.duo
+    ? { body: "duo", pose: d.duo }
+    : d?.zfold
+      ? { body: "zfold8", pose: d.zfold }
+      : null;
 
 export const DEVICES: DevicePreset[] = [
   { w: 360, h: 780, r: 45, m: 10, label: "360px", sub: "", chip: "360" },
@@ -84,11 +99,11 @@ export const DEVICES: DevicePreset[] = [
   // 몸체 치수(사용자 제공): 접힘 81.9×123.9mm · 펼침 161.4×123.9mm.
   {
     w: 476, h: 752, r: 13, m: 10, label: "476px", sub: "Z Fold 8(접힘)",
-    chip: "폴드 접힘", mm: 81.9, mmH: 123.9,
+    chip: "폴드 접힘", mm: 81.9, mmH: 123.9, zfold: "folded",
   },
   {
     w: 933, h: 704, r: 13, m: 10, label: "933px", sub: "Z Fold 8(펼침)",
-    chip: "폴드 펼침", mm: 161.4, mmH: 123.9,
+    chip: "폴드 펼침", mm: 161.4, mmH: 123.9, zfold: "open",
   },
   {
     w: 750, h: 832, r: 13, m: 10, label: "750px", sub: "Z Fold 8 울트라",

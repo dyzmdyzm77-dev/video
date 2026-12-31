@@ -17,6 +17,7 @@ import {
 import {
   DEFAULT_PRESET,
   DEVICES,
+  presetFold,
   presetMmPerDp,
   presetName,
   presetPunch,
@@ -24,7 +25,7 @@ import {
   presetSize,
 } from "./devicePresets";
 import { downloadShot } from "./captureShot";
-import { playDuoFold } from "./duoFold";
+import { playFold } from "./duoFold";
 import {
   exitImmersive,
   readImmersive,
@@ -254,12 +255,13 @@ export default function DesktopVariantNav() {
     window.dispatchEvent(new Event("asisonlychange"));
   }, [asisOnly]);
 
-  // 프리셋을 고른다. iPhone Duo 접힘 ↔ 펼침끼리는 실물처럼 접고 펴며 넘어간다.
+  // 프리셋을 고른다. 같은 접는 기기(iPhone Duo · Z Fold 8)의 접힘 ↔ 펼침끼리는
+  // 실물처럼 접고 펴며 넘어간다.
   const applyPreset = (i: number) => {
-    const from = DEVICES[active]?.duo;
-    const to = DEVICES[i].duo;
-    if (from && to && from !== to)
-      playDuoFold(to === "open", () => setPreset(i));
+    const from = presetFold(DEVICES[active]);
+    const to = presetFold(DEVICES[i]);
+    if (from && to && from.body === to.body && from.pose !== to.pose)
+      playFold(to.pose === "open", () => setPreset(i), to.body);
     else setPreset(i);
   };
 

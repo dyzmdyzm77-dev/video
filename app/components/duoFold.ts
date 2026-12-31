@@ -1,8 +1,13 @@
 "use client";
 
+import type { FoldBody } from "./devicePresets";
+
 // ============================================================================
-// iPhone Duo 접힘 ↔ 펼침 전환 (데스크톱 미리보기 전용)
+// 접는 기기의 접힘 ↔ 펼침 전환 — iPhone Duo · Z Fold 8 (데스크톱 미리보기 전용)
 // ============================================================================
+// Duo 를 보고 만든 것을 Z Fold 8 도 같이 쓴다(사용자 요청 2026-12-31: "Z Fold 8 도
+// Duo 처럼"). 둘 다 바깥 화면에서 힌지가 왼쪽이고 덮개가 왼쪽으로 넘어가 펴지므로
+// 움직임·흐림은 똑같고, **몸체(두께·옆면 색)만** 기기별로 다르다 — 아래 BODIES.
 // 해상도에서 Duo 접힘 ↔ 펼침을 오갈 때, 실제 Duo 가 펼쳐질 때 나오는 iOS 전환을
 // 흉내 낸다(사용자 요청 2026-12-31: "실제 듀오 인터렉션이 있을껄??"). 실기기에서는
 // iOS 가 직접 그리므로 여기는 목업에서만 돈다.
@@ -52,16 +57,51 @@ const METAL: [number, number][] = [
 ];
 const METAL_DARK = [22, 20, 10];
 const METAL_LIGHT = [255, 253, 248];
+/** 기기별 몸체 — 전환에서 보이는 옆면의 두께와 재질. */
+type Body = {
+  /** 반쪽 하나의 두께(mm). */
+  thickMm: number;
+  /** 면이 시선에서 돌아선 각(도)별 밝기(0~1)와, 그 0 · 1 의 색. */
+  metal: [number, number][];
+  dark: number[];
+  light: number[];
+  /** 위를 본 면이 조명을 받아 가는 밝기와 그 몫, 아래를 본 면에 남는 밝기. */
+  topLevel: number;
+  topMix: number;
+  bottomKeep: number;
+  /** 안테나 띠를 그리는가. */
+  antenna: boolean;
+};
+const BODIES: Record<FoldBody, Body> = {
+  // 애플이 공개한 3D 모델에서 바깥 화면 면과 힌지 축 사이가 5.5mm 다.
+  duo: {
+    thickMm: 5.5, metal: METAL, dark: METAL_DARK, light: METAL_LIGHT,
+    topLevel: 0.97, topMix: 0.9, bottomKeep: 0.4, antenna: true,
+  },
+  // Z Fold 8 — 접으면 9.7mm 라 반쪽이 4.85(삼성 사양, 펼침은 4.5). 몸체는 무광
+  // 알루미늄이고 목업이 공용 짙은 회색(#2A2A2A, globals.css 의 .device-frame)이라,
+  // 정면을 본 면이 그 색(0.34)이 되게 잡았다 — 어긋나면 전환의 처음·끝이 튄다.
+  // 무광이라 반사는 밝은 실선 없이 완만하고, 위아래 조명 차이도 옅다.
+  zfold8: {
+    thickMm: 4.85,
+    metal: [[0, 0.34], [15, 0.36], [30, 0.44], [42, 0.5], [55, 0.36], [70, 0.24], [90, 0.14]],
+    dark: [14, 14, 15], light: [96, 97, 100],
+    topLevel: 0.7, topMix: 0.3, bottomKeep: 0.8, antenna: false,
+  },
+};
+/** 지금 도는 전환의 몸체. 전환은 한 번에 하나뿐이다(playFold 가 앞의 것을 끝낸다). */
+let body = BODIES.duo;
 function metalAt(deg: number): number {
   const a = Math.min(90, Math.abs(deg));
+  const table = body.metal;
   let i = 1;
-  while (i < METAL.length - 1 && METAL[i][0] < a) i++;
-  const [a0, v0] = METAL[i - 1];
-  const [a1, v1] = METAL[i];
+  while (i < table.length - 1 && table[i][0] < a) i++;
+  const [a0, v0] = table[i - 1];
+  const [a1, v1] = table[i];
   return lerp(v0, v1, (a - a0) / (a1 - a0));
 }
 const metalRgb = (v: number) =>
-  `rgb(${METAL_DARK.map((c, k) => Math.round(lerp(c, METAL_LIGHT[k], clamp01(v)))).join(",")})`;
+  `rgb(${body.dark.map((c, k) => Math.round(lerp(c, body.light[k], clamp01(v)))).join(",")})`;
 /** 옆면이 얼마나 볼록한가 — 평평한 가운데에서도 법선이 ±이만큼(도) 돈다. */
 const WALL_BULGE = 22;
 /** 옆면이 앞·뒤 면과 만나는 둥근 모서리의 깊이 — 두께의 배수. 면 쪽으로 파고드는
@@ -69,9 +109,6 @@ const WALL_BULGE = 22;
 const WALL_ROUND = 0.3;
 /** 안테나 띠(무광) 색. */
 const ANTENNA = "rgb(176,172,161)";
-/** 반쪽 하나의 두께(mm). 애플이 공개한 3D 모델에서 바깥 화면 면과 힌지 축 사이가
- *  5.5mm 다. */
-const THICK_MM = 5.5;
 
 type Pose = {
   /** 앱 화면 크기(앱 px)와 배율. */
@@ -124,7 +161,7 @@ function readPose(frame: HTMLElement): Pose {
     rHinge: v("--device-radius-hinge") * k,
     rScreen: v("--screen-radius") * k,
     rScreenHinge: v("--screen-radius-hinge") * k,
-    thick: (THICK_MM / (v("--device-mm-per-dp") || 0.165)) * k,
+    thick: (body.thickMm / (v("--device-mm-per-dp") || 0.165)) * k,
     left: r.left - m,
     bottom: r.bottom + m,
     bw: r.width + m * 2,
@@ -417,9 +454,11 @@ let finishCurrent: (() => void) | null = null;
 /**
  * apply 로 기기 크기를 바꾸면서 접고 펴는 전환을 보여준다. 보여줄 형편이 아니면
  * (가로로 돌린 상태 · 동작 줄이기 설정 · 화면 없음) 그냥 apply 만 한다.
+ * @param kind 어느 기기의 몸체로 그리나(BODIES)
  */
-export function playDuoFold(unfolding: boolean, apply: () => void) {
+export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody = "duo") {
   finishCurrent?.();
+  body = BODIES[kind];
   const root = document.documentElement;
   const frame = liveFrame();
   if (
@@ -741,14 +780,17 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
           if (facing <= 0) continue;
           let v = metalAt((Math.acos(Math.min(1, facing)) * 180) / Math.PI);
           // 빛은 위에서 온다 — 위를 본 면은 조명을, 아래를 본 면은 바닥의 어둠을 비춘다.
-          v = lerp(v, 0.97, 0.9 * smooth(0.35, 0.8, -ny));
-          v *= lerp(1, 0.4, smooth(0.3, 0.85, ny));
+          v = lerp(v, body.topLevel, body.topMix * smooth(0.35, 0.8, -ny));
+          v *= lerp(1, body.bottomKeep, smooth(0.3, 0.85, ny));
           quad(q, metalRgb(Math.round(v * 120) / 120));
         }
         // 곧은 세로 변(바깥 끝) 위의 안테나 띠.
         const [u0, v0] = ring[i];
         const [u1, v1] = ring[j];
-        if (Math.abs(u0 - u1) < 1e-6 && Math.abs(nor[i][0]) > 0.99 && Math.abs(v1 - v0) > 4 * band) {
+        if (
+          body.antenna &&
+          Math.abs(u0 - u1) < 1e-6 && Math.abs(nor[i][0]) > 0.99 && Math.abs(v1 - v0) > 4 * band
+        ) {
           for (const at of [-vBand, vBand - band]) {
             const t0 = (at - v0) / (v1 - v0);
             const t1 = (at + band - v0) / (v1 - v0);
