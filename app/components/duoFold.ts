@@ -18,8 +18,8 @@
 // blurLight · 밝기 식이 그 셰이더의 식이다.
 //
 // 만드는 법: 바뀌기 전·후 화면을 복제해 두고, 반쪽 유리의 투영 모양을 매 프레임
-// 계산한다. 몸체·검정 면·어둠은 캔버스에 칠하고, 화면(복제본)은 둥근 네모 창을 판과
-// 똑같이 기울여 자른다 — **매 프레임 바뀌는 건 캔버스 그림과 transform 뿐**이다
+// 계산한다. 몸체·검정 면·어둠은 캔버스에 칠하고, 화면(복제본)은 반듯한 둥근 네모
+// 창으로 자른다 — **매 프레임 바뀌는 건 캔버스 그림과 창의 자리·transform 뿐**이다
 // (clip-path · mask-image 를 매 프레임 갈면 주변이 검게 깜빡인다 — 아래 Pane 주석).
 // 진짜 화면은 그동안 숨겨 뒀다가 끝나면 편다.
 // ============================================================================
@@ -265,36 +265,23 @@ const blurLight = (x: number) => {
   return l * l;
 };
 
-/** 3×3 사영 행렬(행 우선)의 역행렬. */
-const inv3 = (m: number[]) => {
-  const [a, b, c, d, e, f, g, h, i] = m;
-  const A = e * i - f * h, B = c * h - b * i, C = b * f - c * e;
-  const D = f * g - d * i, E = a * i - c * g, F = c * d - a * f;
-  const G = d * h - e * g, H = b * g - a * h, I = a * e - b * d;
-  const det = a * A + b * D + c * G;
-  return [A, B, C, D, E, F, G, H, I].map((x) => x / det);
-};
-/** 3×3 사영 행렬 → CSS matrix3d(깊이 축은 건드리지 않는다). */
-const css3 = (m: number[]) =>
-  `matrix3d(${m[0]},${m[3]},0,${m[6]},${m[1]},${m[4]},0,${m[7]},0,0,1,0,${m[2]},${m[5]},0,${m[8]})`;
-
 /**
  * 복제 화면 한 장(또렷한 장 + 흐린 겹)을 담는 창.
  *
- * 매 프레임 바뀌는 건 **transform · opacity 뿐**이다(사용자 지적 2026-12-31: "주변이
- * 검정색으로 막 깜빡깜빡거려"). 예전엔 창을 clip-path 다각형으로, 흐린 겹을
- * mask-image 그라데이션으로 매 프레임 새로 잘랐는데, 그 자름은 프레임마다 다시
- * 그려야 하는 그림이라 그래픽 카드가 한 박자 늦으면 **자르기 전 모습**이 그대로
- * 비쳤다. 지금은
- *  - 창: 둥근 네모(overflow) 하나를 판과 똑같이 기울이고(사영 행렬), 그 안에서
- *    기울임을 되돌려 그림은 평평하게 둔다.
+ * 매 프레임 바뀌는 건 **창의 자리·크기와 transform · opacity 뿐**이고, 다시 그려야 하는
+ * 그림(clip-path · mask-image)은 없다(사용자 지적 2026-12-31: "주변이 검정색으로 막
+ * 깜빡깜빡거려" — 그 자름을 매 프레임 새로 그리다가 한 박자 늦으면 자르기 전 모습이
+ * 그대로 비쳤다).
+ *  - 창: **기울지 않은** 둥근 네모(overflow)다. 그림이 평평하니 창도 반듯하면 된다 —
+ *    기울어진 둘레 안에 드는 가장 큰 네모를 playDuoFold 의 windowOf 가 구한다.
+ *    (한때 창을 판과 똑같이 기울이고 안에서 되돌렸는데, 그러면 그림이 기울임을 두 번
+ *    거쳐 다시 찍혀 끝에서 부들부들 떨렸다 — 사용자 지적 2026-12-31.)
  *  - 흐린 겹: 그라데이션은 처음 한 번만 그려 두고, 가로로 늘이는 것으로 폭을 바꾼다
  *    (흐림 세기는 기준선에서 잰 거리에 비례하므로, 겹마다의 경계가 기준선을 중심으로
  *    한꺼번에 늘었다 준다). 안의 그림은 거꾸로 줄여 제 크기를 지킨다.
  */
 class Pane {
   private readonly clip: HTMLElement;
-  private readonly flat: HTMLElement;
   private readonly sheets: HTMLElement[] = [];
   private readonly wraps: HTMLElement[] = [];
   private readonly counters: HTMLElement[] = [];
@@ -333,7 +320,6 @@ class Pane {
     fromRight: boolean,
   ) {
     this.clip = div(stage, "left:0;top:0;overflow:hidden;transform-origin:0 0;visibility:hidden");
-    this.flat = div(this.clip, "left:0;top:0;width:0;height:0;transform-origin:0 0");
     this.needs = [0, ...steps.map(blurNeed)];
     this.span = pose.w - anchor;
     const size = `top:0;width:${pose.w}px;height:${pose.h}px`;
@@ -346,7 +332,7 @@ class Pane {
       // 동안 글자·선이 프레임마다 달라져 지글거린다(사용자 지적 2026-12-31: "마지막쯤에
       // 화면이 지글지글 운다"). 처음 그릴 크기는 다 펴진(접힌) 때의 것으로 잡아 둔다.
       const sheet = div(
-        this.flat,
+        this.clip,
         `left:0;${size};transform-origin:0 0;transform:scale(${pose.k});will-change:transform${r ? ";overflow:hidden" : ""}`,
       );
       this.sheets.push(sheet);
@@ -376,36 +362,24 @@ class Pane {
     });
   }
   /**
-   * @param m 창(둥근 네모)을 화면에 찍는 사영 행렬
-   * @param w,h 창 크기 · rHinge,rFree 모서리(판 위의 길이)
+   * @param win 창 — [x, y, 폭, 높이, 왼쪽 모서리, 오른쪽 모서리](무대 px)
    * @param x,y,scale 그림 자리(무대 px) · 앱 px → 무대 px
    * @param q 흐림 세기 1 이 되는 거리(앱 px) — 길수록 덜 흐리다
    */
-  draw(
-    m: number[],
-    w: number,
-    h: number,
-    rHinge: number,
-    rFree: number,
-    x: number,
-    y: number,
-    scale: number,
-    q: number,
-  ) {
-    const norm = m.map((v) => v / m[8]);
+  draw(win: number[], x: number, y: number, scale: number, q: number) {
+    const [wx, wy, w, h, rl, rr] = win;
     const c = this.clip.style;
     c.visibility = "visible";
+    c.transform = `translate(${wx}px,${wy}px)`;
     c.width = `${w}px`;
     c.height = `${h}px`;
-    c.borderRadius = `${rHinge}px ${rFree}px ${rFree}px ${rHinge}px`;
-    c.transform = css3(norm);
-    this.flat.style.transform = css3(inv3(norm));
+    c.borderRadius = `${rl}px ${rr}px ${rr}px ${rl}px`;
     const stretch = q / this.unit;
     // 첫 겹은 기준선에서 바로 시작해 끝없이 넓어진다 — 화면이 통째로 비탈 안에 들어온
     // 뒤로는 더 늘이지 않고 그만큼 옅게만 한다(같은 결과다).
     const cap = this.span / (this.needs[1] * this.unit);
     this.sheets.forEach((el, i) => {
-      el.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+      el.style.transform = `translate(${x - wx}px,${y - wy}px) scale(${scale})`;
       if (!i) return;
       const wrap = this.wraps[i - 1].style;
       const k = Math.min(stretch, cap);
@@ -610,17 +584,26 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
         const s = eye / (eye - (u * Math.sin(a) + n * Math.cos(a) + lift));
         return [hx + (u * Math.cos(a) - n * Math.sin(a)) * s, cy + v * s];
       });
-    /** 판 위의 네모(u0 에서 시작 · 높이 2·hh)를 무대에 찍는 사영 행렬 — project 와 같은 식. */
-    const plane = (u0: number, hh: number, a: number, n: number) => {
-      const c = Math.cos(a);
-      const sn = Math.sin(a);
-      const d0 = eye - n * c - lift;
-      const a11 = eye * c - hx * sn;
-      return [
-        a11, 0, hx * d0 - eye * n * sn + u0 * a11,
-        -cy * sn, eye, cy * d0 - cy * sn * u0 - eye * hh,
-        -sn, 0, d0 - sn * u0,
-      ];
+    /**
+     * 화면 창 — 기울어진 화면 둘레(u0 ~ u1) 안에 드는 가장 큰 **반듯한** 둥근 네모.
+     * 그림은 기울지 않아 키가 힌지 쪽 높이 그대로다. 그래서 창의 위아래는 그림(또는 더
+     * 낮은 쪽 변)에 맞추고, 모서리는 둘레의 둥근 모서리가 그 높이까지 내려온 만큼만
+     * 깎는다(원근으로 키가 커진 끝에선 둥근 모서리가 그림 위로 비켜나 각이 진다).
+     * @returns [x, y, 폭, 높이, 왼쪽 모서리, 오른쪽 모서리]
+     */
+    const windowOf = (
+      u0: number, u1: number, a: number, n: number, r0: number, r1: number, picH: number,
+    ) => {
+      const hh = H / 2 - m;
+      const grow = (u: number) => eye / (eye - (u * Math.sin(a) + n * Math.cos(a) + lift));
+      const [[x0], [x1]] = project([[u0, 0], [u1, 0]], a, n);
+      const [s0, s1] = [grow(u0), grow(u1)];
+      const top = Math.min(picH / 2, hh * s0, hh * s1);
+      const round = (r: number, sc: number) => Math.max(0, r * sc - (hh * sc - top));
+      const [ra, rb] = [round(r0, s0), round(r1, s1)];
+      return x0 <= x1
+        ? [x0, cy - top, x1 - x0, 2 * top, ra, rb]
+        : [x1, cy - top, x0 - x1, 2 * top, rb, ra];
     };
     const fill = (g: CanvasRenderingContext2D | null, pts: Pt[], style: string | CanvasGradient) => {
       if (!g) return;
@@ -629,29 +612,6 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
       g.closePath();
       g.fillStyle = style;
       g.fill();
-    };
-    /**
-     * 기울어진 창의 가장자리는 계단이 진다 — 검정 테두리 쪽 변(line)을 가는 검정 선으로
-     * 덮는다. 그림은 기울지 않아 창의 바깥 끝(원근으로 키가 큰 쪽)에선 위아래가 모자란데,
-     * 그 틈(top 위 · bottom 아래)도 검정으로 반듯하게 메운다.
-     */
-    const hem = (pts: Pt[], line: Pt[], top: number, bottom: number) => {
-      if (!over) return;
-      over.save();
-      over.beginPath();
-      pts.forEach(([x, y], i) => (i ? over.lineTo(x, y) : over.moveTo(x, y)));
-      over.closePath();
-      over.clip();
-      over.fillStyle = "#000";
-      over.fillRect(0, 0, sw, top + 0.75);
-      over.fillRect(0, bottom - 0.75, sw, sh);
-      over.restore();
-      over.beginPath();
-      line.forEach(([x, y], i) => (i ? over.lineTo(x, y) : over.moveTo(x, y)));
-      over.lineWidth = 1.5;
-      over.lineJoin = "round";
-      over.strokeStyle = "#000";
-      over.stroke();
     };
     for (const g of [under, mid, over]) g?.clearRect(0, 0, sw, sh);
     const face = panel(
@@ -820,9 +780,8 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
     const qIn = (0.55 * B.w) / (2.5 * wIn);
     const innerBlur = (fromRight: number) =>
       clamp01(((fromRight / B.w - 0.45) / 0.55) * 2.5 * wIn);
-    const inner: [number, number, number, number] = [half - m + 0.5, H - 2 * m, 0, rS];
     if (deg > 1 && innerRight) {
-      innerRight.draw(plane(-0.5, H / 2 - m, 0, 0), ...inner, inX, inY, kB, qIn);
+      innerRight.draw(windowOf(-0.5, half - m, 0, 0, 0, rS, B.h * kB), inX, inY, kB, qIn);
       fill(mid, project(innerScreen, 0), `rgba(0,0,0,${(1 - smooth(2, 20, deg)).toFixed(3)})`);
     } else innerRight?.hide();
 
@@ -841,7 +800,7 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
     // 도는 반쪽 위의 점 t(0 = 힌지, 1 = 바깥 끝)가 화면에 찍히는 x.
     const along = (t: number) => project([[t * half, 0]], angle, front)[0][0];
     const T = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
-    // 딱 모로 섰을 때는 화면이 실선이라 안 그린다(기울임 행렬도 거기서 터진다).
+    // 딱 모로 섰을 때는 화면이 실선이라 안 그린다.
     const edgeOn = Math.abs(Math.cos(angle)) < 0.02;
     if (deg < 90) {
       innerLeft?.hide();
@@ -854,8 +813,7 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
         const wOut = Math.max(clamp01(1 - 2 * Math.abs(e - 0.5)) / 2, 1e-4);
         const rHingeS = A.rScreenHinge * straight;
         outer.draw(
-          plane(m, H / 2 - m, angle, thick),
-          half - 2 * m, H - 2 * m, rHingeS, rS,
+          windowOf(m, half - m, angle, thick, rHingeS, rS, A.h * kA),
           x0, cy - (A.h * kA) / 2, kA,
           (0.9 * A.w) / (2.5 * wOut),
         );
@@ -873,13 +831,12 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
             }),
           ),
         );
-        hem(rimOut, [...rimOut, rimOut[0]], cy - (A.h * kA) / 2, cy + (A.h * kA) / 2);
       }
     } else {
       outer?.hide();
       if (edgeOn || !innerLeft || !over) innerLeft?.hide();
       else {
-        innerLeft.draw(plane(-0.5, H / 2 - m, angle, 0), ...inner, inX, inY, kB, qIn);
+        innerLeft.draw(windowOf(-0.5, half - m, angle, 0, 0, rS, B.h * kB), inX, inY, kB, qIn);
         const rimIn = project(innerScreen, angle);
         fill(
           over,
@@ -898,10 +855,6 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
             }),
           ),
         );
-        // 힌지 쪽 변은 화면이 이어지는 자리라 뺀다 — 둘레 점은 바깥 위 모서리에서 시작해
-        // 힌지 아래 · 힌지 위 순서다(panel).
-        const q3 = (rimIn.length / 4) * 2;
-        hem(rimIn, [rimIn[rimIn.length - 1], ...rimIn.slice(0, q3 + 1)], inY, inY + B.h * kB);
       }
     }
 
