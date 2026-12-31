@@ -7,7 +7,7 @@ import {
   VISIBLE_VARIANTS,
   type VariantKey,
 } from "./variantRoute";
-import { useSheetBottomInset } from "./sideRail";
+import { SHEET_INSET, useSheetBottomInset } from "./sideRail";
 
 // 상단 제목(안 이름 — VARIANT_LABEL)을 누르면 뜨는 바텀시트.
 // 개선안(A-1 ~ A-4) 사이를 전환한다. 현재 보고 있는 안에는 체크 표시.
@@ -54,6 +54,7 @@ export default function VariantPicker({
         style={{
           bottom: 0,
           paddingBottom: bottomInset,
+          paddingRight: SHEET_INSET,
           borderTopLeftRadius: "10px",
           borderTopRightRadius: "10px",
           transform: open ? "translateY(0%)" : "translateY(100%)",

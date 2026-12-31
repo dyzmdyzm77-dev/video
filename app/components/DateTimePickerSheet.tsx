@@ -11,7 +11,7 @@ import {
   SPACE,
   TYPE,
 } from "./designTokens";
-import { useSheetBottomInset } from "./sideRail";
+import { SHEET_INSET, useSheetBottomInset } from "./sideRail";
 
 // ============================================================================
 // '날짜, 시간 선택' 바텀시트 — 모든 안과 클라우드 이벤트 화면이 같이 쓴다
@@ -169,6 +169,7 @@ export default function DateTimePickerSheet({
           borderTopLeftRadius: `${BOTTOM_SHEET.radiusTop}px`,
           borderTopRightRadius: `${BOTTOM_SHEET.radiusTop}px`,
           paddingTop: `${padY}px`,
+          paddingRight: SHEET_INSET,
           // 낮은 화면은 인디케이터 자리가 있으면 그 위로 8 만 띄운다.
           paddingBottom: compact
             ? `max(${padY}px, calc(${SPACE.s8}px + ${bottomInset}))`

@@ -210,6 +210,9 @@ export function sideRailFrame(s: SideRailState): React.CSSProperties | undefined
  *  안에 서는 Duo 에선 프레임 전체로 옮겨 딤이 레일(시계·탭)까지 덮게 한다(사용자 지정
  *  2026-12-31: "그쪽도 딤처리 되면 좋겠는데"). 시트 폭은 자세마다 다르다:
  *   · 접힘 세로 — 레일까지 화면 폭을 다 채운다("접혔을때, 바텀시트 그냥 다 채워줘").
+ *     다만 채우는 건 **시트 바탕뿐**이고, 안의 콘텐츠(제목 · X · 목록 · 버튼)는 레일을
+ *     뺀 폭에 맞춘다(사용자 지정 2026-12-31: "안에 콘텐츠는 상태바 영역 제외한
+ *     사이즈로 맞추라고"). 시트마다 오른쪽 안여백에 SHEET_INSET 을 더한다.
  *   · 그 밖 — 최대 480 이라 원래대로 콘텐츠 컬럼 가운데에 둔다(--sheet-right).
  *  실기기의 띠는 웹 바깥이라 시트가 못 덮는다(웹 폭 382 는 원래 다 채운다). 딤은 띠
  *  배경색으로 흉내 낸다(setBarDimmed). */
@@ -240,6 +243,7 @@ export function SheetLayer({
               style={
                 {
                   "--sheet-right": s.fullSheet ? "0px" : `${s.width}px`,
+                  "--sheet-inset": s.fullSheet ? `${s.width}px` : "0px",
                 } as React.CSSProperties
               }
             >
@@ -251,6 +255,10 @@ export function SheetLayer({
     </>
   );
 }
+
+/** 시트 바탕이 레일까지 덮을 때 콘텐츠가 비켜 설 오른쪽 폭 — 시트 패널의 오른쪽
+ *  안여백에 더한다. SheetLayer 가 값을 준다(레일을 안 덮으면 0). */
+export const SHEET_INSET = "var(--sheet-inset, 0px)";
 
 /** 하단 탭바로 나오는 Duo(사파리 접힘 · 펼침 세로)에서 탭바 아래에 둘 홈 인디케이터
  *  자리. 컬럼 안에 있어야 딤이 덮는다. 다른 기기는 0 — 프레임이 알아서 비운다. */
