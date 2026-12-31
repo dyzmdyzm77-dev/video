@@ -26,7 +26,7 @@
 
 /** 힌지 스프링 — 애플 제품 페이지의 열고 닫기와 같다(0.7초 · 튕김 없음). */
 const SPRING_W = (2 * Math.PI) / 0.7;
-const TURN_MS = 1150;
+const TURN_MS = 900;
 /** 다 돌고 나서 진짜 화면으로 겹쳐 녹이는 시간. */
 const HANDOFF_MS = 160;
 /** 흐림을 나눠 그릴 겹(앱 px) — 반경을 매 프레임 바꾸면 느려서, 고정된 겹을 섞는다. */
@@ -341,9 +341,13 @@ class Pane {
     [0, ...steps].forEach((r, i) => {
       // 흐린 겹은 가로로 수십 배까지 늘어난다 — 장 크기에서 잘라 둬야 그래픽 카드가
       // 화면 밖까지 그릴 자리를 잡지 않는다.
+      // will-change — 그림을 한 번만 그려 두고 옮기기만 하게 한다. 없으면 크기가 조금
+      // 바뀔 때마다 브라우저가 그림을 새 크기로 다시 그려서, 끝에서 천천히 자리 잡는
+      // 동안 글자·선이 프레임마다 달라져 지글거린다(사용자 지적 2026-12-31: "마지막쯤에
+      // 화면이 지글지글 운다"). 처음 그릴 크기는 다 펴진(접힌) 때의 것으로 잡아 둔다.
       const sheet = div(
         this.flat,
-        `left:0;${size};transform-origin:0 0${r ? ";overflow:hidden" : ""}`,
+        `left:0;${size};transform-origin:0 0;transform:scale(${pose.k});will-change:transform${r ? ";overflow:hidden" : ""}`,
       );
       this.sheets.push(sheet);
       const copy = make();
@@ -952,7 +956,10 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
       if (!t0) t0 = t;
       // 임계 감쇠 스프링 — 빨리 벌어지고 끝에서 천천히 자리 잡는다.
       const wt = (SPRING_W * (t - t0)) / 1000;
-      const p = t - t0 >= TURN_MS ? 1 : 1 - (1 + wt) * Math.exp(-wt);
+      // 스프링은 끝에 한없이 가까워지기만 한다 — TURN_MS 에 딱 닿게 늘여 맞춘다(0.3%).
+      const wEnd = (SPRING_W * TURN_MS) / 1000;
+      const reach = 1 - (1 + wEnd) * Math.exp(-wEnd);
+      const p = t - t0 >= TURN_MS ? 1 : Math.min(1, (1 - (1 + wt) * Math.exp(-wt)) / reach);
       draw(A, B, Math.PI * (unfolding ? p : 1 - p));
       // 영상은 세 프레임에 한 번 진짜 화면의 지금 장면으로 맞춘다.
       if (++frames % 3 === 0) for (const pane of [outer, innerRight, innerLeft]) pane?.refresh();
