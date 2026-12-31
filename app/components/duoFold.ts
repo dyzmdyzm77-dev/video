@@ -169,8 +169,89 @@ const liveFrame = () =>
     (el) => !el.closest(".asis-frame") && !el.closest("[data-duo-fold]"),
   );
 
-function readPose(frame: HTMLElement): Pose {
-  const cs = getComputedStyle(document.documentElement);
+/**
+ * 전환을 보여줄 기기 하나 — 시안이거나 비교하기의 왼쪽 자리다(사용자 지적 2026-12-31:
+ * "비교하기 할 때 왜 하나만 접히고 펼쳐지는 애니메이션이 들어가? 나머지는 안 되네").
+ * 예전엔 시안에만 걸려 있었다. 그리는 법은 같고 다른 건 넷뿐이다: 화면 요소가 어디
+ * 있나 · 크기 변수를 어디서 읽나 · 진짜 목업을 어떻게 숨기나 · 복제본을 무엇으로 감싸나.
+ */
+type Target = {
+  key: string;
+  /** 지금 화면 — 복제하고 자리를 재는 요소. */
+  screen: () => HTMLElement | null | undefined;
+  /** --device-w 같은 크기 변수를 가진 요소. */
+  vars: () => Element | null | undefined;
+  /** 이 기기의 1dp 가 몇 mm 인가. */
+  mmPerDp: () => number;
+  /** 도는 동안 진짜 화면·목업을 숨긴다 / 되돌린다. */
+  hide: (on: boolean) => void;
+  /** 복제본을 감쌀 껍데기 — 비교 자리의 화면은 .asis-frame 안에 있어야 제 모양이다. */
+  host?: () => HTMLElement | null;
+  /** 끝난 뒤 홈 인디케이터를 띄울 자리인가(시안만). */
+  indicator: boolean;
+};
+const rootVar = (n: string) =>
+  parseFloat(getComputedStyle(document.documentElement).getPropertyValue(n)) || 0;
+const MAIN: Target = {
+  key: "main",
+  screen: () => liveFrame(),
+  vars: () => document.documentElement,
+  mmPerDp: () => rootVar("--device-mm-per-dp"),
+  hide: (on) => {
+    const root = document.documentElement;
+    if (on) root.dataset.folding = "true";
+    else delete root.dataset.folding;
+  },
+  indicator: true,
+};
+/** 비교 자리의 목업(복제본을 감싼 껍데기는 뺀다). */
+const slotFrame = (n: number) =>
+  document.querySelector<HTMLElement>(
+    n === 1
+      ? ".asis-frame:not(.asis-frame--2, .asis-frame--3, [data-fold-clone])"
+      : `.asis-frame--${n}:not([data-fold-clone])`,
+  );
+/** 껍데기에 굳혀 둘 변수 — 자리 크기는 문서 루트에서 내려오므로 apply 뒤엔 바뀐다. */
+const HOST_VARS = [
+  "--device-w", "--device-h", "--device-margin", "--device-radius",
+  "--device-radius-hinge", "--screen-radius", "--screen-radius-hinge",
+];
+const slotTarget = (n: number): Target => ({
+  key: `slot${n}`,
+  screen: () => slotFrame(n)?.querySelector<HTMLElement>(":scope > .asis-screen"),
+  vars: () => slotFrame(n),
+  // 자리에 해상도를 못 박았으면 그 기기 값, 아니면 시안과 같은 기기다.
+  mmPerDp: () => rootVar(`--slot${n}-mmdp`) || rootVar("--device-mm-per-dp"),
+  hide: (on) => {
+    const el = slotFrame(n);
+    if (!el) return;
+    if (on) el.dataset.folding = "true";
+    else delete el.dataset.folding;
+  },
+  host: () => {
+    const el = slotFrame(n);
+    if (!el) return null;
+    const host = document.createElement("div");
+    host.className = el.className;
+    host.dataset.foldClone = "";
+    if (el.dataset.punch) host.dataset.punch = el.dataset.punch;
+    // 목업 노릇(자리·배율·베젤·그림자)은 전부 지우고 문맥만 남긴다.
+    host.style.cssText =
+      "position:absolute;inset:0;transform:none;translate:none;padding:0;background:none;box-shadow:none;border-radius:0;transition:none;z-index:auto;display:block";
+    const cs = getComputedStyle(el);
+    for (const name of HOST_VARS) {
+      const v = cs.getPropertyValue(name);
+      if (v) host.style.setProperty(name, v);
+    }
+    return host;
+  },
+  indicator: false,
+});
+/** 전환을 보여줄 곳 — 시안("main")이나 비교 자리 번호. */
+export type FoldWho = "main" | 1 | 2 | 3;
+
+function readPose(frame: HTMLElement, target: Target): Pose {
+  const cs = getComputedStyle(target.vars() ?? document.documentElement);
   const v = (n: string) => parseFloat(cs.getPropertyValue(n)) || 0;
   const w = v("--device-w");
   const h = v("--device-h");
@@ -186,7 +267,7 @@ function readPose(frame: HTMLElement): Pose {
     rHinge: v("--device-radius-hinge") * k,
     rScreen: v("--screen-radius") * k,
     rScreenHinge: v("--screen-radius-hinge") * k,
-    thick: ((body.thickMm * THICK_DRAW) / (v("--device-mm-per-dp") || 0.165)) * k,
+    thick: ((body.thickMm * THICK_DRAW) / (target.mmPerDp() || 0.165)) * k,
     left: r.left - m,
     bottom: r.bottom + m,
     bw: r.width + m * 2,
@@ -200,15 +281,26 @@ type Make = (() => HTMLElement) & {
   /** 복제본 안의 캔버스 순번 ↔ 진짜 화면에서 계속 재생 중인 영상. */
   live: [number, HTMLVideoElement][];
 };
-function snapshot(frame: HTMLElement): Make {
+function snapshot(frame: HTMLElement, target: Target): Make {
   const root = document.documentElement;
-  const master = frame.cloneNode(true) as HTMLElement;
-  master.dataset.foldClone = "";
+  const inner = frame.cloneNode(true) as HTMLElement;
+  inner.dataset.foldClone = "";
   for (const name of Array.from(root.style))
     if (name.startsWith("--"))
-      master.style.setProperty(name, root.style.getPropertyValue(name));
+      inner.style.setProperty(name, root.style.getPropertyValue(name));
+  // 비교 자리는 껍데기로 한 번 감싼다 — 아래에서 복제본을 찾을 땐 그 안쪽을 본다.
+  const host = target.host?.() ?? null;
+  if (host) {
+    // 위에서 옮긴 루트 변수엔 시안의 크기(--device-w …)도 들어 있다 — 이 자리 값으로 덮는다.
+    for (const name of HOST_VARS) {
+      const v = host.style.getPropertyValue(name);
+      if (v) inner.style.setProperty(name, v);
+    }
+    host.appendChild(inner);
+  }
+  const master = host ?? inner;
   const from = frame.querySelectorAll<HTMLElement>("*");
-  const to = master.querySelectorAll<HTMLElement>("*");
+  const to = inner.querySelectorAll<HTMLElement>("*");
   const scrolled: [number, number, number][] = [];
   const stills: HTMLCanvasElement[] = [];
   const videos: [HTMLCanvasElement, HTMLVideoElement][] = [];
@@ -257,7 +349,9 @@ function snapshot(frame: HTMLElement): Make {
     }
     if (scrolled.length) {
       // 스크롤 위치는 복제되지 않는다. 문서에 붙은 뒤라야 먹는다.
-      const els = copy.querySelectorAll<HTMLElement>("*");
+      const els = (
+        host ? (copy.firstElementChild as HTMLElement) : copy
+      ).querySelectorAll<HTMLElement>("*");
       queueMicrotask(() => {
         for (const [i, top, left] of scrolled) {
           els[i].scrollTop = top;
@@ -475,7 +569,8 @@ const tone = (g: CanvasRenderingContext2D, pts: [number, number][]) => {
   return grad;
 };
 
-let finishCurrent: (() => void) | null = null;
+/** 지금 도는 전환을 끝내는 함수 — 기기(시안 · 자리)마다 하나씩. */
+const running = new Map<string, () => void>();
 
 /** 홈 인디케이터가 떠 있는 시간(사용자 지정 2026-12-31: "3초 정도"). */
 const INDICATOR_MS = 3000;
@@ -518,14 +613,14 @@ function flashHomeIndicator(frame: HTMLElement) {
  * (가로로 돌린 상태 · 동작 줄이기 설정 · 화면 없음) 그냥 apply 만 한다.
  * @param kind 어느 기기의 몸체로 그리나(BODIES)
  */
-export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody = "duo") {
-  finishCurrent?.();
-  clearIndicator?.();
-  body = BODIES[kind];
+export function playFold(
+  unfolding: boolean,
+  apply: () => void,
+  kind: FoldBody = "duo",
+  who: FoldWho[] = ["main"],
+) {
   const root = document.documentElement;
-  const frame = liveFrame();
   if (
-    !frame ||
     document.hidden ||
     root.dataset.rotate === "true" ||
     root.dataset.landscape === "true" ||
@@ -536,9 +631,23 @@ export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody =
     apply();
     return;
   }
+  // 전부 '바뀌기 전' 모습을 세워 둔 다음에 크기를 한 번 바꾸고, 같이 돌린다.
+  const runs = who.map((w) => stageFold(unfolding, kind, w === "main" ? MAIN : slotTarget(w)));
+  apply();
+  for (const go of runs) go?.();
+}
 
-  const before = readPose(frame);
-  const beforeMake = snapshot(frame);
+/** 기기 하나의 전환을 준비한다. 돌려주는 함수를 크기를 바꾼 뒤에 부르면 돈다. */
+function stageFold(unfolding: boolean, kind: FoldBody, target: Target): (() => void) | null {
+  running.get(target.key)?.();
+  if (target.indicator) clearIndicator?.();
+  const mine = BODIES[kind];
+  body = mine;
+  const frame = target.screen();
+  if (!frame) return null;
+
+  const before = readPose(frame, target);
+  const beforeMake = snapshot(frame, target);
   const stage = document.createElement("div");
   stage.dataset.duoFold = "";
   stage.setAttribute("aria-hidden", "true");
@@ -625,10 +734,10 @@ export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody =
       cancelAnimationFrame(raf);
       clearTimeout(guard);
       document.removeEventListener("visibilitychange", hard);
-      delete root.dataset.folding;
+      target.hide(false);
       if (soft) {
-        const shown = liveFrame();
-        if (body.homeIndicator && shown) flashHomeIndicator(shown);
+        const shown = target.indicator ? target.screen() : null;
+        if (mine.homeIndicator && shown) flashHomeIndicator(shown);
         // 그림자는 진짜 목업 것이 이어받는다 — 둘이 겹치면 잠깐 짙어진다.
         shadow.style.display = "none";
         stage.style.transition = `opacity ${HANDOFF_MS}ms linear`;
@@ -639,10 +748,10 @@ export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody =
     }
     clearTimeout(fade);
     stage.remove();
-    if (finishCurrent === hard) finishCurrent = null;
+    if (running.get(target.key) === hard) running.delete(target.key);
   };
   const hard = () => finish();
-  finishCurrent = hard;
+  running.set(target.key, hard);
   // 탭이 가려지면 rAF 가 멈춘다 — 연출을 접고 바로 결과를 보여준다.
   const guard = window.setTimeout(hard, 4000);
   document.addEventListener("visibilitychange", hard);
@@ -651,6 +760,7 @@ export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody =
   let innerLeft: Pane | null = null;
   let innerRight: Pane | null = null;
   const build = (make: Make, pose: Pose, isOuter: boolean) => {
+    body = mine;
     // 바깥 화면의 흐림은 왼쪽 끝에서, 안쪽 화면은 오른쪽 끝에서 45% 지난 데서 시작한다.
     // 셋째 값은 가장 흐릴 때(바깥 반쯤 열림 · 안쪽 막 열림)의 거리다 — 아래 qOut · qIn.
     // 흐림이 없는 몸체는 또렷한 장 하나만 만든다(겹이 없으면 흐림도 없다).
@@ -667,6 +777,8 @@ export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody =
 
   /** @param angle 힌지 각도(0 = 접힘, π = 펼침). */
   const draw = (A: Pose, B: Pose, angle: number) => {
+    // 여러 대가 같이 돌 수 있다 — 그릴 때마다 제 몸체를 다시 집는다.
+    body = mine;
     const e = angle / Math.PI;
     const deg = e * 180;
     /**
@@ -1011,8 +1123,7 @@ export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody =
     const asFolded = { ...first, left: first.left + first.bw / 2, bw: first.bw / 2 };
     draw(asFolded, first, start);
   }
-  root.dataset.folding = "true";
-  apply();
+  target.hide(true);
 
   const settle = (n: number) => {
     if (done) return;
@@ -1020,10 +1131,11 @@ export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody =
       raf = requestAnimationFrame(() => settle(n - 1));
       return;
     }
-    const now = liveFrame();
+    const now = target.screen();
     if (!now) return hard();
-    const after = readPose(now);
-    build(snapshot(now), after, !unfolding);
+    body = mine;
+    const after = readPose(now, target);
+    build(snapshot(now, target), after, !unfolding);
     // 이제 양쪽 자리를 다 안다 — 무대를 둘을 합친 자리로 넓힌다.
     place([before, after]);
     const A = local(unfolding ? before : after);
@@ -1048,5 +1160,7 @@ export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody =
     draw(A, B, start);
     raf = requestAnimationFrame(tick);
   };
-  raf = requestAnimationFrame(() => settle(2));
+  return () => {
+    if (!done) raf = requestAnimationFrame(() => settle(2));
+  };
 }

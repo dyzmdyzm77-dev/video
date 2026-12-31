@@ -519,6 +519,26 @@ body {
     transition-delay: 0.3s !important;
     transition-timing-function: cubic-bezier(0.3, 0.2, 0.2, 1) !important;
   }
+  /* 비교 자리의 기기가 스스로 접고 펴질 때(duoFold.ts 의 slotTarget) — 그 자리의 목업과
+     화면만 숨기고 크기는 즉시 갈아끼운다. 캡션은 그대로 둔다. 위 '한 박자' 규칙보다
+     세야 해서 클래스를 한 번 더 겹쳤다. */
+  html .asis-frame.asis-frame[data-folding="true"],
+  html .asis-frame.asis-frame[data-folding="true"] :is(.asis-screen, .app-safe-frame),
+  html .asis-frame.asis-frame[data-folding="true"]::after {
+    transition: none !important;
+  }
+  html .asis-frame.asis-frame[data-folding="true"] {
+    background: none !important;
+    box-shadow: none !important;
+  }
+  html .asis-frame.asis-frame[data-folding="true"] > .asis-screen,
+  html .asis-frame.asis-frame[data-folding="true"]::after {
+    opacity: 0 !important;
+  }
+  /* 복제본을 감싼 껍데기는 문맥만 빌려 온 것 — 베젤 안쪽 검정 면은 안 그린다. */
+  .asis-frame[data-fold-clone]::after {
+    display: none !important;
+  }
   .app-safe-frame[data-fold-clone] {
     position: absolute;
     inset: 0;
@@ -2185,6 +2205,10 @@ html:is([data-duo="folded"], [data-duo="open"]) .device-frame,
 /* Z Fold 8 도 같은 금속이다(사용자 지정 2026-12-31: "두께에 빛 이런 거 듀오랑
    동일하게") — 전환에서 보이는 옆면이 Duo 와 같아서, 테가 짙은 회색이면 처음·끝이 튄다. */
 html:is([data-zfold="folded"], [data-zfold="open"]) .device-frame,
+/* 비교 자리 — 해상도를 못 박았으면 그 기기(data-metal), 아니면 시안과 같은 기기다. */
+html:is([data-duo="folded"], [data-duo="open"], [data-zfold="folded"], [data-zfold="open"])
+  .asis-frame:not([data-punch]),
+.asis-frame[data-metal="true"],
 .asis-frame:is([data-punch="corner"], [data-punch="none"]) {
   background: linear-gradient(
     to bottom,

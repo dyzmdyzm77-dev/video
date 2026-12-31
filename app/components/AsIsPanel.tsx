@@ -10,6 +10,7 @@ import VariantA3 from "../_variants/VariantA3";
 import VariantA4 from "../_variants/VariantA4";
 import { useCompareTarget, type CompareSlot } from "./compareTarget";
 import { punchForSlot, useCompareSize } from "./compareSize";
+import { DEVICES, presetFold } from "./devicePresets";
 import { DeviceScopeContext } from "./deviceScope";
 import { VARIANT_LABEL } from "./variantRoute";
 import { CameraFeed } from "./CameraFeed";
@@ -385,6 +386,10 @@ function AsIsPanelBody({ slot }: { slot: CompareSlot }) {
   // 루트(html[data-punch])의 값을 그대로 쓴다. As Is 단독 보기는 시안 자리를
   // 그대로 쓰므로 자리 해상도를 적용하지 않는다(CSS 도 마찬가지).
   const punch = compareOn ? punchForSlot(sizeIdx) ?? undefined : undefined;
+  // 자리에 못 박은 기기가 접는 기기(Duo · Z Fold 8)면 목업 테를 금속으로 칠한다
+  // (globals.css). 접고 펴는 전환의 옆면과 색이 같아야 처음·끝이 안 튄다.
+  const metal =
+    compareOn && sizeIdx >= 0 && presetFold(DEVICES[sizeIdx]) ? "true" : undefined;
 
   // 홈 화면은 시안과 동일 — 같은 홈 컴포넌트를 그대로 재사용한다.
   // (자체 상태바·하단탭·안드로이드 네비 포함. 중첩 .app-safe-frame 는 CSS 로 무력화)
@@ -392,7 +397,7 @@ function AsIsPanelBody({ slot }: { slot: CompareSlot }) {
   // (variantRoute 의 SHOW_ASIS_COMPARE) 순서가 뒤면 홈 옆에 영상 화면이 선다.
   if (isHome) {
     return (
-      <div className={frameClass} data-punch={punch} aria-hidden>
+      <div className={frameClass} data-punch={punch} data-metal={metal} aria-hidden>
         <span className="asis-caption">
           {compareWith === "asis" ? "As Is" : VARIANT_LABEL[compareWith]}
         </span>
@@ -415,7 +420,7 @@ function AsIsPanelBody({ slot }: { slot: CompareSlot }) {
             ? VariantA3
             : VariantA4;
     return (
-      <div className={frameClass} data-punch={punch}>
+      <div className={frameClass} data-punch={punch} data-metal={metal}>
         <span className="asis-caption">{VARIANT_LABEL[compareWith]}</span>
         <div className="asis-screen asis-variant">
           <Variant
@@ -503,7 +508,7 @@ function AsIsPanelBody({ slot }: { slot: CompareSlot }) {
     const page = Math.min(lsPage, pages - 1);
     const shown = CAMS.slice(page * perPage, page * perPage + perPage);
     return (
-      <div className={frameClass} data-punch={punch} aria-hidden>
+      <div className={frameClass} data-punch={punch} data-metal={metal} aria-hidden>
         <span className="asis-caption">As Is</span>
         <div className="asis-screen">
           <div className="flex h-full w-full flex-col overflow-hidden bg-white">
@@ -580,7 +585,7 @@ function AsIsPanelBody({ slot }: { slot: CompareSlot }) {
   }
 
   return (
-    <div className={frameClass} data-punch={punch} aria-hidden>
+    <div className={frameClass} data-punch={punch} data-metal={metal} aria-hidden>
       <span className="asis-caption">As Is</span>
       <div className="asis-screen">
         {/* 상단 상태바 — 시안과 동일. */}

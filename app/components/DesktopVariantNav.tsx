@@ -262,9 +262,24 @@ export default function DesktopVariantNav() {
   const applyPreset = (i: number) => {
     const from = presetFold(DEVICES[active]);
     const to = presetFold(DEVICES[i]);
+    if (from && to && from.body === to.body && from.pose !== to.pose) {
+      // 비교 자리 가운데 해상도를 '같음'으로 둔 기기는 시안과 같이 바뀐다 — 같이 돈다.
+      const sizes = [size1, size2, size3];
+      const slots = compare
+        ? COMPARE_SLOTS.filter((n) => n <= compareCount - 1 && sizes[n - 1] < 0)
+        : [];
+      playFold(to.pose === "open", () => setPreset(i), to.body, ["main", ...slots]);
+    } else setPreset(i);
+  };
+
+  // 비교 자리의 해상도를 고른다. 그 자리 기기가 접힘 ↔ 펼침을 오가면 거기서도 돈다.
+  const applySlotSize = (slot: CompareSlot, i: number) => {
+    const now = [size1, size2, size3][slot - 1];
+    const from = presetFold(DEVICES[now >= 0 ? now : active]);
+    const to = presetFold(DEVICES[i >= 0 ? i : active]);
     if (from && to && from.body === to.body && from.pose !== to.pose)
-      playFold(to.pose === "open", () => setPreset(i), to.body);
-    else setPreset(i);
+      playFold(to.pose === "open", () => requestCompareSize(slot, i), to.body, [slot]);
+    else requestCompareSize(slot, i);
   };
 
   // 프리셋 크기를 문서 루트에 반영하고 강조 인덱스를 맞춘다.
@@ -524,7 +539,7 @@ export default function DesktopVariantNav() {
         onChange={(e) => {
           const i = Number(e.target.value);
           if (slot === 0) applyPreset(i);
-          else requestCompareSize(slot, i);
+          else applySlotSize(slot, i);
         }}
       >
         {slot === 0 ? (
