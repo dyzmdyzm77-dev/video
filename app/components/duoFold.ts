@@ -71,12 +71,14 @@ type Body = {
   bottomKeep: number;
   /** 안테나 띠를 그리는가. */
   antenna: boolean;
+  /** 전환 직후 iOS 홈 인디케이터를 잠깐 띄우는가(아래 flashHomeIndicator). */
+  homeIndicator: boolean;
 };
 const BODIES: Record<FoldBody, Body> = {
   // 애플이 공개한 3D 모델에서 바깥 화면 면과 힌지 축 사이가 5.5mm 다.
   duo: {
     thickMm: 5.5, metal: METAL, dark: METAL_DARK, light: METAL_LIGHT,
-    topLevel: 0.97, topMix: 0.9, bottomKeep: 0.4, antenna: true,
+    topLevel: 0.97, topMix: 0.9, bottomKeep: 0.4, antenna: true, homeIndicator: true,
   },
   // Z Fold 8 — 접으면 9.7mm 라 반쪽이 4.85(삼성 사양, 펼침은 4.5). 몸체는 무광
   // 알루미늄이고 목업이 공용 짙은 회색(#2A2A2A, globals.css 의 .device-frame)이라,
@@ -86,7 +88,7 @@ const BODIES: Record<FoldBody, Body> = {
     thickMm: 4.85,
     metal: [[0, 0.34], [15, 0.36], [30, 0.44], [42, 0.5], [55, 0.36], [70, 0.24], [90, 0.14]],
     dark: [14, 14, 15], light: [96, 97, 100],
-    topLevel: 0.7, topMix: 0.3, bottomKeep: 0.8, antenna: false,
+    topLevel: 0.7, topMix: 0.3, bottomKeep: 0.8, antenna: false, homeIndicator: false,
   },
 };
 /** 지금 도는 전환의 몸체. 전환은 한 번에 하나뿐이다(playFold 가 앞의 것을 끝낸다). */
@@ -451,6 +453,42 @@ const tone = (g: CanvasRenderingContext2D, pts: [number, number][]) => {
 
 let finishCurrent: (() => void) | null = null;
 
+/** 홈 인디케이터가 떠 있는 시간(사용자 지정 2026-12-31: "3초 정도"). */
+const INDICATOR_MS = 3000;
+let clearIndicator: (() => void) | null = null;
+/**
+ * iOS 홈 인디케이터를 화면 바닥에 잠깐 띄운다 — Duo 를 접거나 편 직후(사용자 요청
+ * 2026-12-31: "접히고 펼쳤을 때, 직후에 인디케이터 바 3초 정도 띄워줄래?"). 평소
+ * 목업은 그 자리(SIDE_RAIL_BOTTOM 34)를 비워만 둔다.
+ * 화면(.app-safe-frame) 안에 넣어 배율·모서리 자름을 그대로 따르게 한다. 가운데는
+ * 레일까지 포함한 화면 전체 폭이다(iOS 는 화면 바닥 한가운데에 그린다). 크기는 아이폰
+ * 값(세로 139×5 · 가로 208×5, 바닥에서 8)을 썼다 — Duo 값은 공개된 게 없다.
+ */
+function flashHomeIndicator(frame: HTMLElement) {
+  clearIndicator?.();
+  const wide = frame.offsetWidth > frame.offsetHeight;
+  const w = wide ? 208 : 139;
+  const bar = document.createElement("div");
+  bar.dataset.homeIndicator = "";
+  bar.setAttribute("aria-hidden", "true");
+  bar.style.cssText = `position:absolute;left:50%;bottom:8px;width:${w}px;height:5px;margin-left:${-w / 2}px;border-radius:3px;background:#000;opacity:0;transition:opacity .25s ease;pointer-events:none;z-index:100`;
+  frame.appendChild(bar);
+  const show = requestAnimationFrame(() => (bar.style.opacity = "1"));
+  const out = window.setTimeout(() => (bar.style.opacity = "0"), INDICATOR_MS);
+  const gone = window.setTimeout(() => clear(), INDICATOR_MS + 300);
+  // 그사이 다른 기기로 바꾸면 바로 지운다.
+  const clear = () => {
+    cancelAnimationFrame(show);
+    clearTimeout(out);
+    clearTimeout(gone);
+    window.removeEventListener("devicechange", clear);
+    bar.remove();
+    if (clearIndicator === clear) clearIndicator = null;
+  };
+  window.addEventListener("devicechange", clear);
+  clearIndicator = clear;
+}
+
 /**
  * apply 로 기기 크기를 바꾸면서 접고 펴는 전환을 보여준다. 보여줄 형편이 아니면
  * (가로로 돌린 상태 · 동작 줄이기 설정 · 화면 없음) 그냥 apply 만 한다.
@@ -458,6 +496,7 @@ let finishCurrent: (() => void) | null = null;
  */
 export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody = "duo") {
   finishCurrent?.();
+  clearIndicator?.();
   body = BODIES[kind];
   const root = document.documentElement;
   const frame = liveFrame();
@@ -564,6 +603,8 @@ export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody =
       document.removeEventListener("visibilitychange", hard);
       delete root.dataset.folding;
       if (soft) {
+        const shown = liveFrame();
+        if (body.homeIndicator && shown) flashHomeIndicator(shown);
         // 그림자는 진짜 목업 것이 이어받는다 — 둘이 겹치면 잠깐 짙어진다.
         shadow.style.display = "none";
         stage.style.transition = `opacity ${HANDOFF_MS}ms linear`;
