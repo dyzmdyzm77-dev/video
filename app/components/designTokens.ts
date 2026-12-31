@@ -154,6 +154,10 @@ export const BOTTOM_SHEET = {
   titleColor: PRIMITIVE.gray900,
   closeSize: 24,
   bg: PRIMITIVE.white,
+  /** 시트 높이 상한 — 시트가 놓인 화면 세로의 80%. 넘치면 시트 안 목록이 구른다
+   *  (사용자 지정 2026-12-31). 클영시 시안도 같다 — 732 높이 화면에서 시트 위로
+   *  146(=20%)을 비운다. */
+  maxHeight: "80%",
 } as const;
 
 /** Bottom Sheet Option (component set `3337:23486`) — Type=Radio.

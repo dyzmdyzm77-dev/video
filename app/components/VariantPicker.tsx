@@ -101,14 +101,12 @@ export default function VariantPicker({
         }`}
         style={{
           bottom: 0,
-          // 높이 상한 — 화면 위로 16 만 남긴다(헤더 위 여백과 같은 값). 예전엔 90% 였는데
-          // Duo 에선 모자랐다: 내용 612 + 홈 인디케이터 34 = 646 이 필요한데 접힘(678)은
-          // 610, 펼침(669)은 602 까지만 줘서 목록이 구르게 됐고, 그 바람에 맨 아래
-          // 여백 32 가 스크롤 밖으로 밀려 '기기 등록' 줄이 바닥에 붙어 보였다(사용자
-          // 지정 2026-12-31: "하단에 그 여백이 또 가려졌네?"). 그래도 안 들어가는
-          // 화면(눕힌 폰)에선 목록만 구른다.
-          maxHeight: "calc(100% - 16px)",
-          paddingBottom: bottomInset,
+          // 높이 상한은 화면 세로의 80% — 넘치면 아래 목록만 구른다(사용자 지정
+          // 2026-12-31: "바텀시트 사이즈는 화면 세로폭의 80%야 넘어가면 스크롤처리야").
+          // 홈 인디케이터 자리(bottomInset)는 여기 시트가 아니라 **목록 스크롤 안쪽**에
+          // 준다. 시트에 주면 구르는 목록이 그 흰 띠 위에서 잘린다("하단에 그 여백이
+          // 또 가려졌네?") — 화면의 세로 목록과 같은 규칙이다(AGENTS.md).
+          maxHeight: BOTTOM_SHEET.maxHeight,
           paddingRight: SHEET_INSET,
           borderTopLeftRadius: `${BOTTOM_SHEET.radiusTop}px`,
           borderTopRightRadius: `${BOTTOM_SHEET.radiusTop}px`,
@@ -139,10 +137,12 @@ export default function VariantPicker({
           </button>
         </div>
 
-        {/* 목록 — 길어지면 여기만 구른다. */}
+        {/* 목록 — 길어지면 여기만 구른다. 아래 여백 32 에 홈 인디케이터 자리를 더해
+            끝까지 내리면 '기기 등록' 밑으로 그만큼 빈다. 스크롤바는 감춘다(앱의 다른
+            목록과 같은 규칙). */}
         <div
-          className="flex min-h-0 flex-col overflow-y-auto"
-          style={{ padding: "16px 20px 32px" }}
+          className="flex min-h-0 flex-col overflow-y-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{ padding: `16px 20px calc(32px + ${bottomInset})` }}
         >
           {GROUPS.map((g, gi) => (
             <section
