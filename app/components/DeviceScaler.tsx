@@ -2,7 +2,13 @@
 
 import { useEffect } from "react";
 import { detectPxPerMm } from "./displayDensity";
-import { VIEW_ZOOM_EVENT } from "./viewZoom";
+import {
+  START_FILL,
+  VIEW_ZOOM_EVENT,
+  isAutoZoom,
+  readViewZoom,
+  setAutoZoom,
+} from "./viewZoom";
 
 // 데스크톱 폰 목업/프레임의 배율(--device-scale)과 자리(--device-left ·
 // --device-bottom-pad)를 계산해 문서 루트에 설정한다. 배율은 '실제 크기 × 확대'다
@@ -78,6 +84,9 @@ const PHYS_ANCHORS = [
   { min: 750, outerDp: 770, mm: 143.2 },
   { min: 1080, outerDp: 1140, mm: 214.1 },
 ];
+
+// Z TriFold 펼침 몸체 세로(mm) — 처음 배율을 잡는 기준(viewZoom 의 START_FILL).
+const TRIFOLD_MM_H = 159.2;
 
 // 현재 폭이 속한 구간의 기준 기기 앵커.
 function anchorFor(dp: number) {
@@ -161,7 +170,7 @@ export default function DeviceScaler() {
       // 배율 = 실제 크기 × 확대(--view-zoom). 창 크기에 맞춰 줄이지 않는다 — 100% 일 때
       // 모니터 위에서 실기기와 같은 물리 크기로 보이고, 기기끼리의 크기 비율도 실물
       // 그대로다(사용자 지정 2026-12-31: "각 디바이스 실제 사이즈 비율로 다 맞춰주고,
-      // 안의 뷰포트는 디바이스별로", "초반에는 원래 사이즈로 나오다가 확대 축소도").
+      // 안의 뷰포트는 디바이스별로", "초반에는 원래 사이즈로 나오다가 확대 축소도"). 처음 배율만 예외다(아래 auto).
       // 예전엔 가장 큰 기기(트라이폴드)가 창에 들어오게 줄여 그리는 '자동 맞춤'이
       // 기본이고 실제 크기는 따로 켜는 모드였다. 지금은 맞춤이 확대의 한 값이다
       // (viewZoom.ts 의 zoomFit).
@@ -179,7 +188,18 @@ export default function DeviceScaler() {
       const real = mmPerDp
         ? mmPerDp * cssPxPerMm
         : (a.mm * cssPxPerMm) / a.outerDp;
-      const zoom = parseFloat(cs.getPropertyValue("--view-zoom")) || 1;
+      // 처음 배율 — 트라이폴드 몸체(펼침 214.1×159.2mm)가 캔버스 가로·세로의
+      // START_FILL 안에 들어오는 가장 큰 값. 손으로 확대하기 전까지만 따라간다.
+      if (isAutoZoom()) {
+        const big = PHYS_ANCHORS[PHYS_ANCHORS.length - 1];
+        setAutoZoom(
+          Math.min(
+            ((window.innerWidth - panel) * START_FILL) / (big.mm * cssPxPerMm),
+            (window.innerHeight * START_FILL) / (TRIFOLD_MM_H * cssPxPerMm),
+          ),
+        );
+      }
+      const zoom = readViewZoom();
       const scale = real * zoom;
       root.style.setProperty("--device-scale", String(scale));
       // 치수 눈금자(DeviceResizer)가 mm 라벨로 쓰도록 몸체 폭을 노출한다(확대와 무관).

@@ -7,7 +7,7 @@ import type { FoldBody } from "./devicePresets";
 // ============================================================================
 // Duo 를 보고 만든 것을 Z Fold 8 도 같이 쓴다(사용자 요청 2026-12-31: "Z Fold 8 도
 // Duo 처럼"). 둘 다 바깥 화면에서 힌지가 왼쪽이고 덮개가 왼쪽으로 넘어가 펴지므로
-// 움직임·흐림은 똑같고, **몸체(두께·옆면 색)만** 기기별로 다르다 — 아래 BODIES.
+// 움직임은 똑같고, **몸체(두께·옆면 색)와 흐림 여부만** 기기별로 다르다 — 아래 BODIES.
 // 해상도에서 Duo 접힘 ↔ 펼침을 오갈 때, 실제 Duo 가 펼쳐질 때 나오는 iOS 전환을
 // 흉내 낸다(사용자 요청 2026-12-31: "실제 듀오 인터렉션이 있을껄??"). 실기기에서는
 // iOS 가 직접 그리므로 여기는 목업에서만 돈다.
@@ -40,8 +40,14 @@ const BLUR_STEPS = [3, 9, 27, 81];
 const BLUR_BASE = 0.5;
 /** 가장 어두운 곳의 밝기(애플 셰이더의 minShading). */
 const MIN_LIGHT = 0.1;
-/** 시점 거리 — 반쪽 폭의 배수. 작을수록 원근이 세다. */
-const EYE = 6;
+/**
+ * 시점 거리 — 반쪽 폭의 배수. 작을수록 원근이 세다.
+ * 6 이었는데 12 로 물렸다(사용자 지적 2026-12-31: "옆의 띠가 목업 속도랑 좀 다른가 봐,
+ * 넘어갈 때 잠깐 두껍게 튀어나오게 보인다"). 덮개가 모로 설 때 그 끝이 눈에 가장
+ * 가까워 1/(1 − 1/EYE) 배로 커지는데, 6 이면 1.2 배라 금속 옆면이 몸체 위아래로
+ * 9% 씩 삐져나오고 끝이 몸체보다 빨리 쓸려 갔다. 12 면 1.09 배 — 절반 아래다.
+ */
+const EYE = 12;
 /**
  * 폴리시드 티타늄의 반사 — 면이 시선에서 돌아선 각(도)별 밝기(0~1).
  *
@@ -71,6 +77,10 @@ type Body = {
   bottomKeep: number;
   /** 안테나 띠를 그리는가. */
   antenna: boolean;
+  /** 도는 동안 화면이 흐려지는가. Duo 만 — 애플 제품 페이지의 연출이다. Z Fold 8 은
+   *  또렷한 채로 돈다(사용자 지정 2026-12-31: "ZFold 는 흐려짐 인터랙션은 안 넣어줘도
+   *  돼"). 어두워지는 것(빛)은 둘 다 그대로다. */
+  blur: boolean;
   /** 전환 직후 iOS 홈 인디케이터를 잠깐 띄우는가(아래 flashHomeIndicator). */
   homeIndicator: boolean;
 };
@@ -78,7 +88,8 @@ const BODIES: Record<FoldBody, Body> = {
   // 애플이 공개한 3D 모델에서 바깥 화면 면과 힌지 축 사이가 5.5mm 다.
   duo: {
     thickMm: 5.5, metal: METAL, dark: METAL_DARK, light: METAL_LIGHT,
-    topLevel: 0.97, topMix: 0.9, bottomKeep: 0.4, antenna: true, homeIndicator: true,
+    topLevel: 0.97, topMix: 0.9, bottomKeep: 0.4, antenna: true, blur: true,
+    homeIndicator: true,
   },
   // Z Fold 8 — 접으면 9.7mm 라 반쪽이 4.85(삼성 사양, 펼침은 4.5). 몸체는 무광
   // 알루미늄이고 목업이 공용 짙은 회색(#2A2A2A, globals.css 의 .device-frame)이라,
@@ -88,7 +99,8 @@ const BODIES: Record<FoldBody, Body> = {
     thickMm: 4.85,
     metal: [[0, 0.34], [15, 0.36], [30, 0.44], [42, 0.5], [55, 0.36], [70, 0.24], [90, 0.14]],
     dark: [14, 14, 15], light: [96, 97, 100],
-    topLevel: 0.7, topMix: 0.3, bottomKeep: 0.8, antenna: false, homeIndicator: false,
+    topLevel: 0.7, topMix: 0.3, bottomKeep: 0.8, antenna: false, blur: false,
+    homeIndicator: false,
   },
 };
 /** 지금 도는 전환의 몸체. 전환은 한 번에 하나뿐이다(playFold 가 앞의 것을 끝낸다). */
@@ -300,6 +312,7 @@ const blurNeed = (r: number) => {
 };
 /** 흐림 세기가 셀 때 같이 어두워지는 몫(흐림을 두 번 거치므로 제곱). */
 const blurLight = (x: number) => {
+  if (!body.blur) return 1;
   const l = lerp(0.25, 1, smooth(1.3, 0.9, Math.sqrt(x / 0.75)));
   return l * l;
 };
@@ -629,12 +642,14 @@ export function playFold(unfolding: boolean, apply: () => void, kind: FoldBody =
   const build = (make: Make, pose: Pose, isOuter: boolean) => {
     // 바깥 화면의 흐림은 왼쪽 끝에서, 안쪽 화면은 오른쪽 끝에서 45% 지난 데서 시작한다.
     // 셋째 값은 가장 흐릴 때(바깥 반쯤 열림 · 안쪽 막 열림)의 거리다 — 아래 qOut · qIn.
-    if (isOuter) outer = new Pane(coverSlot, make, pose, BLUR_STEPS, 0, 0.72 * pose.w, false);
+    // 흐림이 없는 몸체는 또렷한 장 하나만 만든다(겹이 없으면 흐림도 없다).
+    const steps = body.blur ? BLUR_STEPS : [];
+    if (isOuter) outer = new Pane(coverSlot, make, pose, steps, 0, 0.72 * pose.w, false);
     else {
       const [anchor, unit] = [0.45 * pose.w, 0.22 * pose.w];
       // 고정된 반쪽은 힌지 바로 옆 띠만 살짝 흐려진다 — 작은 겹 둘이면 된다.
-      innerRight = new Pane(rearSlot, make, pose, BLUR_STEPS.slice(0, 2), anchor, unit, true);
-      innerLeft = new Pane(coverSlot, make, pose, BLUR_STEPS, anchor, unit, true);
+      innerRight = new Pane(rearSlot, make, pose, steps.slice(0, 2), anchor, unit, true);
+      innerLeft = new Pane(coverSlot, make, pose, steps, anchor, unit, true);
     }
   };
   build(beforeMake, before, unfolding);
