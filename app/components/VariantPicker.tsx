@@ -96,11 +96,18 @@ export default function VariantPicker({
       />
       {/* 시트 */}
       <div
-        className={`absolute left-0 right-[var(--sheet-right,0px)] mx-auto w-full max-w-[480px] flex max-h-[90%] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
+        className={`absolute left-0 right-[var(--sheet-right,0px)] mx-auto w-full max-w-[480px] flex flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
           open ? "pointer-events-auto" : ""
         }`}
         style={{
           bottom: 0,
+          // 높이 상한 — 화면 위로 16 만 남긴다(헤더 위 여백과 같은 값). 예전엔 90% 였는데
+          // Duo 에선 모자랐다: 내용 612 + 홈 인디케이터 34 = 646 이 필요한데 접힘(678)은
+          // 610, 펼침(669)은 602 까지만 줘서 목록이 구르게 됐고, 그 바람에 맨 아래
+          // 여백 32 가 스크롤 밖으로 밀려 '기기 등록' 줄이 바닥에 붙어 보였다(사용자
+          // 지정 2026-12-31: "하단에 그 여백이 또 가려졌네?"). 그래도 안 들어가는
+          // 화면(눕힌 폰)에선 목록만 구른다.
+          maxHeight: "calc(100% - 16px)",
           paddingBottom: bottomInset,
           paddingRight: SHEET_INSET,
           borderTopLeftRadius: `${BOTTOM_SHEET.radiusTop}px`,
