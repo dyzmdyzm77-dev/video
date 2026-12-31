@@ -327,13 +327,12 @@ class Pane {
     [0, ...steps].forEach((r, i) => {
       // 흐린 겹은 가로로 수십 배까지 늘어난다 — 장 크기에서 잘라 둬야 그래픽 카드가
       // 화면 밖까지 그릴 자리를 잡지 않는다.
-      // will-change — 그림을 한 번만 그려 두고 옮기기만 하게 한다. 없으면 크기가 조금
-      // 바뀔 때마다 브라우저가 그림을 새 크기로 다시 그려서, 끝에서 천천히 자리 잡는
-      // 동안 글자·선이 프레임마다 달라져 지글거린다(사용자 지적 2026-12-31: "마지막쯤에
-      // 화면이 지글지글 운다"). 처음 그릴 크기는 다 펴진(접힌) 때의 것으로 잡아 둔다.
+      // 또렷한 장에는 will-change 를 안 건다 — 걸면 브라우저가 그림을 제 크기가 아닌
+      // 크기로 한 번만 그려 두고 줄여 써서, 가만히 있을 때 진짜 화면보다 무르다. 끝
+      // 구간에선 자리·크기가 멈춰 있어(playDuoFold 의 g) 다시 그릴 일도 없다.
       const sheet = div(
         this.clip,
-        `left:0;${size};transform-origin:0 0;transform:scale(${pose.k});will-change:transform${r ? ";overflow:hidden" : ""}`,
+        `left:0;${size};transform-origin:0 0;transform:scale(${pose.k})${r ? ";will-change:transform;overflow:hidden" : ""}`,
       );
       this.sheets.push(sheet);
       const copy = make();
@@ -563,21 +562,32 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
   /** @param angle 힌지 각도(0 = 접힘, π = 펼침). */
   const draw = (A: Pose, B: Pose, angle: number) => {
     const e = angle / Math.PI;
-    const hx = lerp(A.left, B.left + B.bw / 2, e);
-    const H = lerp(A.bh, B.bh, e);
-    const half = lerp(A.bw, B.bw / 2, e);
-    const cy = lerp(A.bottom, B.bottom, e) - H / 2;
-    const m = lerp(A.m, B.m, e);
-    const rim = 4 * lerp(A.k, B.k, e);
-    const rO = lerp(A.rOuter, B.rOuter, e);
-    const rS = lerp(A.rScreen, B.rScreen, e);
-    const straight = 1 - clamp01(e * 2); // 힌지 쪽 라운드는 벌어지면 사라진다.
+    const deg = e * 180;
+    /**
+     * 자리·크기는 각도보다 **먼저 끝난다**(양 끝 3% 는 제자리). 스프링은 끝에서 남은
+     * 몇 도를 아주 천천히 기어가는데, 자리·크기까지 같이 기면 화면 그림이 몇 픽셀을
+     * 소수점 단위로 미끄러지며 부들부들 떨린다(사용자 지적 2026-12-31: "접힐 때쯤,
+     * 펼쳐질 때쯤 아직 떨림이 있어"). 끝 구간에선 그림이 진짜 화면과 똑같은 자리에
+     * 가만히 있고 덮개 각도만 마저 닫힌다. 흐림·어둠은 그대로 각도(e)를 따른다.
+     */
+    const g = smooth(0.03, 0.97, e);
+    const hx = lerp(A.left, B.left + B.bw / 2, g);
+    const H = lerp(A.bh, B.bh, g);
+    const half = lerp(A.bw, B.bw / 2, g);
+    const cy = lerp(A.bottom, B.bottom, g) - H / 2;
+    const m = lerp(A.m, B.m, g);
+    const rim = 4 * lerp(A.k, B.k, g);
+    const rO = lerp(A.rOuter, B.rOuter, g);
+    const rS = lerp(A.rScreen, B.rScreen, g);
+    const straight = 1 - clamp01(g * 2); // 힌지 쪽 라운드는 벌어지면 사라진다.
     const rH = A.rHinge * straight;
-    const thick = lerp(A.thick, B.thick, e);
+    const thick = lerp(A.thick, B.thick, g);
     const eye = half * EYE;
     // 보이는 면이 늘 같은 깊이에 있게 통째로 민다 — 접힘(바깥 면이 두께만큼 위)과
     // 펼침(안쪽 면)이 둘 다 진짜 목업과 같은 크기로 찍힌다.
-    const lift = (-thick * (1 + Math.cos(angle))) / 2;
+    // 다 펴질 즈음(165° → 175°)엔 0 으로 맞춰 둔다 — 남은 몇 도 동안 이 값이 소수점
+    // 아래에서 계속 줄면 안쪽 그림의 크기가 프레임마다 달라져 글자가 떨린다.
+    const lift = ((-thick * (1 + Math.cos(angle))) / 2) * (1 - smooth(165, 175, deg));
     /** @param n 안쪽 면에서 바깥 면 쪽으로 잰 깊이(0 = 안쪽 면, thick = 바깥 면). */
     const project = (pts: Pt[], a: number, n = 0) =>
       pts.map(([u, v]): Pt => {
@@ -589,15 +599,19 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
      * 그림은 기울지 않아 키가 힌지 쪽 높이 그대로다. 그래서 창의 위아래는 그림(또는 더
      * 낮은 쪽 변)에 맞추고, 모서리는 둘레의 둥근 모서리가 그 높이까지 내려온 만큼만
      * 깎는다(원근으로 키가 커진 끝에선 둥근 모서리가 그림 위로 비켜나 각이 진다).
+     * @param a0 힌지 쪽 변만 다른 각으로 잴 때(바깥 화면 — 아래 aStick)
      * @returns [x, y, 폭, 높이, 왼쪽 모서리, 오른쪽 모서리]
      */
     const windowOf = (
       u0: number, u1: number, a: number, n: number, r0: number, r1: number, picH: number,
+      a0 = a,
     ) => {
       const hh = H / 2 - m;
-      const grow = (u: number) => eye / (eye - (u * Math.sin(a) + n * Math.cos(a) + lift));
-      const [[x0], [x1]] = project([[u0, 0], [u1, 0]], a, n);
-      const [s0, s1] = [grow(u0), grow(u1)];
+      const grow = (u: number, t: number) =>
+        eye / (eye - (u * Math.sin(t) + n * Math.cos(t) + lift));
+      const [[x0]] = project([[u0, 0]], a0, n);
+      const [[x1]] = project([[u1, 0]], a, n);
+      const [s0, s1] = [grow(u0, a0), grow(u1, a)];
       const top = Math.min(picH / 2, hh * s0, hh * s1);
       const round = (r: number, sc: number) => Math.max(0, r * sc - (hh * sc - top));
       const [ra, rb] = [round(r0, s0), round(r1, s1)];
@@ -622,7 +636,6 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
       Math.max(0, rH - rim),
     );
     const innerScreen = panel(-0.5, half - m, H / 2 - m, rS, 0);
-    const deg = (angle * 180) / Math.PI;
     // 지금 보이는 덮개의 면 — 90° 전에는 바깥 면, 지나면 안쪽 면.
     const front = deg < 90 ? thick : 0;
 
@@ -809,11 +822,15 @@ export function playDuoFold(unfolding: boolean, apply: () => void) {
         // 바깥 화면 — 반쯤 열렸을 때 가장 흐리다.
         const kA = (A.k * H) / A.bh;
         // 그림은 기울지 않고, 바깥 면의 힌지 쪽 끝을 따라 옆으로만 움직인다.
-        const x0 = project([[m, 0]], angle, thick)[0][0];
+        // 다만 다 접힐 즈음(15° → 3°)엔 미리 제자리에 붙여 둔다 — 바깥 면은 힌지 축에서
+        // 두께만큼 떨어져 있어 마지막 몇 도에도 옆으로 1~2px 을 천천히 기는데, 그림이
+        // 그걸 따라가면 소수점 단위로 미끄러지며 떨린다. 테(캔버스)만 마저 움직인다.
+        const aStick = angle * smooth(3, 15, deg);
+        const x0 = project([[m, 0]], aStick, thick)[0][0];
         const wOut = Math.max(clamp01(1 - 2 * Math.abs(e - 0.5)) / 2, 1e-4);
         const rHingeS = A.rScreenHinge * straight;
         outer.draw(
-          windowOf(m, half - m, angle, thick, rHingeS, rS, A.h * kA),
+          windowOf(m, half - m, angle, thick, rHingeS, rS, A.h * kA, aStick),
           x0, cy - (A.h * kA) / 2, kA,
           (0.9 * A.w) / (2.5 * wOut),
         );
