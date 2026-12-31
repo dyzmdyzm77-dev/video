@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { VariantKey } from "./variantRoute";
+import {
+  SHOW_ASIS_COMPARE,
+  VISIBLE_VARIANTS,
+  type VariantKey,
+} from "./variantRoute";
 
 // ============================================================================
 // 비교하기에서 '왼쪽에 무엇을 놓을지'
@@ -36,18 +40,30 @@ export const COMPARE_SLOTS: CompareSlot[] = [1, 2, 3];
 
 export const COMPARE_TARGET_EVENT = "comparetargetchange";
 
-const TARGETS: CompareTarget[] = ["asis", "a1", "a2", "a3", "a4", "a4m01"];
+const TARGETS: CompareTarget[] = [
+  ...(SHOW_ASIS_COMPARE ? (["asis"] as CompareTarget[]) : []),
+  "a1", "a2", "a3", "a4", "a4m01",
+];
+
+/** 비교 자리에 고를 수 있게 내놓는 것 — 좌측 패널의 칩이 이 목록을 그린다. */
+export const COMPARE_TARGETS: CompareTarget[] = [
+  ...(SHOW_ASIS_COMPARE ? (["asis"] as CompareTarget[]) : []),
+  ...VISIBLE_VARIANTS,
+];
+
+/** 아무것도 안 골랐을 때의 상대. As Is 를 내놓으면 As Is, 아니면 내놓은 첫 안. */
+const DEFAULT_TARGET: CompareTarget = COMPARE_TARGETS[0] ?? "a4";
 
 // 자리 1 은 예전 이름(data-compare-with)을 그대로 쓴다 — 옛 링크·상태가 산다.
 const dataKey = (slot: CompareSlot) =>
   slot === 1 ? "compareWith" : `compareWith${slot}`;
 
 export function readCompareTarget(slot: CompareSlot = 1): CompareTarget {
-  if (typeof document === "undefined") return "asis";
+  if (typeof document === "undefined") return DEFAULT_TARGET;
   const v = document.documentElement.dataset[dataKey(slot)];
   return (TARGETS as string[]).includes(v ?? "")
     ? (v as CompareTarget)
-    : "asis";
+    : DEFAULT_TARGET;
 }
 
 export function requestCompareTarget(t: CompareTarget, slot: CompareSlot = 1) {
@@ -55,9 +71,9 @@ export function requestCompareTarget(t: CompareTarget, slot: CompareSlot = 1) {
   window.dispatchEvent(new Event(COMPARE_TARGET_EVENT));
 }
 
-/** 비교 대상을 구독한다. SSR·첫 렌더는 As Is 로 맞춰 하이드레이션 불일치를 막는다. */
+/** 비교 대상을 구독한다. SSR·첫 렌더는 기본 상대로 맞춰 하이드레이션 불일치를 막는다. */
 export function useCompareTarget(slot: CompareSlot = 1): CompareTarget {
-  const [t, setT] = useState<CompareTarget>("asis");
+  const [t, setT] = useState<CompareTarget>(DEFAULT_TARGET);
   useEffect(() => {
     const sync = () => setT(readCompareTarget(slot));
     sync();

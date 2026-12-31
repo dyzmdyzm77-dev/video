@@ -44,9 +44,14 @@ export const VARIANT_LABEL: Record<VariantKey, string> = {
  *  여기에 키만 다시 넣으면 네 자리가 같이 돌아온다. */
 export const VISIBLE_VARIANTS: VariantKey[] = ["a4"];
 
-/** 'As Is 단독 보기'를 칩·좌측 패널에 내놓을지. 비교하기의 왼쪽 대상으로는 이 값과
- *  상관없이 남는다 — 그게 비교하기의 기본 상대다. */
+/** 'As Is 단독 보기'를 칩·좌측 패널에 내놓을지. */
 export const SHOW_ASIS_VARIANT: boolean = false;
+
+/** 비교하기의 왼쪽 대상으로 As Is 를 내놓을지. 예전엔 기본 상대였는데 뺐다(사용자
+ *  지정 2026-12-31: "비교하기 할 때 As Is 나오는 것도 지워"). 끄면 비교 자리는
+ *  내놓은 안(VISIBLE_VARIANTS)만 서고, 기본 상대도 그 첫째다 — 같은 안을 해상도만
+ *  달리해 나란히 보는 용도다. AsIsPanel 의 현행 앱 재현은 그대로 남아 있다. */
+export const SHOW_ASIS_COMPARE: boolean = false;
 
 /** 경로(/a1·/a2·/a3·/a4·/a4m01)에서 안 키를 뽑는다. 모르면 A-4안(기본 진입).
  *  기본 안은 A-1 → A-4 로 바뀌었다(사용자 지정 2026-09-07). 이 함수와 루트(/)

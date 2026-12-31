@@ -386,6 +386,25 @@ function AsIsPanelBody({ slot }: { slot: CompareSlot }) {
   // 그대로 쓰므로 자리 해상도를 적용하지 않는다(CSS 도 마찬가지).
   const punch = compareOn ? punchForSlot(sizeIdx) ?? undefined : undefined;
 
+  // 홈 화면은 시안과 동일 — 같은 홈 컴포넌트를 그대로 재사용한다.
+  // (자체 상태바·하단탭·안드로이드 네비 포함. 중첩 .app-safe-frame 는 CSS 로 무력화)
+  // 안을 고른 자리보다 먼저 본다 — 비교 상대의 기본이 As Is 에서 안으로 바뀐 뒤로
+  // (variantRoute 의 SHOW_ASIS_COMPARE) 순서가 뒤면 홈 옆에 영상 화면이 선다.
+  if (isHome) {
+    return (
+      <div className={frameClass} data-punch={punch} aria-hidden>
+        <span className="asis-caption">
+          {compareWith === "asis" ? "As Is" : VARIANT_LABEL[compareWith]}
+        </span>
+        <div className="asis-screen asis-home">
+          <Suspense>
+            <HomeScreen />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
   if (compareWith !== "asis") {
     const Variant =
       compareWith === "a1"
@@ -442,21 +461,6 @@ function AsIsPanelBody({ slot }: { slot: CompareSlot }) {
       </span>
     </div>
   );
-
-  // 홈 화면은 시안과 동일 — 같은 홈 컴포넌트를 그대로 재사용한다.
-  // (자체 상태바·하단탭·안드로이드 네비 포함. 중첩 .app-safe-frame 는 CSS 로 무력화)
-  if (isHome) {
-    return (
-      <div className={frameClass} data-punch={punch} aria-hidden>
-        <span className="asis-caption">As Is</span>
-        <div className="asis-screen asis-home">
-          <Suspense>
-            <HomeScreen />
-          </Suspense>
-        </div>
-      </div>
-    );
-  }
 
   // 큰 영상(단일채널) — 좁은 폭에선 고정 배치, 620+ 바텀시트 모드에선
   // .asis-single-wide 안에서 원래 16:9 크기 그대로 두고 그 위로 시트가 뜬다.
