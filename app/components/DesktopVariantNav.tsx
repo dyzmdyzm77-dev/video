@@ -26,7 +26,7 @@ import {
   presetSize,
 } from "./devicePresets";
 import { downloadShot } from "./captureShot";
-import { playFold } from "./duoFold";
+import { playFold, stopFolds } from "./duoFold";
 import {
   readViewZoom,
   subscribeViewZoom,
@@ -269,7 +269,12 @@ export default function DesktopVariantNav() {
         ? COMPARE_SLOTS.filter((n) => n <= compareCount - 1 && sizes[n - 1] < 0)
         : [];
       playFold(to.pose === "open", () => setPreset(i), to.body, ["main", ...slots]);
-    } else setPreset(i);
+    } else {
+      // 접고 펴는 연출이 도는 중이면 먼저 끝낸다 — 안 그러면 크기가 숨은 채 바뀌고
+      // 연출 화면이 그 위에서 녹아 사라진다(duoFold.ts 의 stopFolds).
+      stopFolds();
+      setPreset(i);
+    }
   };
 
   // 비교 자리의 해상도를 고른다. 그 자리 기기가 접힘 ↔ 펼침을 오가면 거기서도 돈다.
@@ -279,7 +284,10 @@ export default function DesktopVariantNav() {
     const to = presetFold(DEVICES[i >= 0 ? i : active]);
     if (from && to && from.body === to.body && from.pose !== to.pose)
       playFold(to.pose === "open", () => requestCompareSize(slot, i), to.body, [slot]);
-    else requestCompareSize(slot, i);
+    else {
+      stopFolds();
+      requestCompareSize(slot, i);
+    }
   };
 
   // 프리셋 크기를 문서 루트에 반영하고 강조 인덱스를 맞춘다.
@@ -334,6 +342,7 @@ export default function DesktopVariantNav() {
     const m = w >= 1080 ? 30 : 10;
     // 가로 모드면 입력값도 눕혀서 적용한다(프리셋과 같은 규칙).
     const land = root.dataset.landscape === "true";
+    stopFolds();
     // 직접 입력은 실기기 치수가 없다 — 직전 프리셋의 밀도가 남아 있으면 배율이 그
     // 기기 것으로 잡힌다(DeviceScaler). 크기보다 먼저 지운다(setPreset 과 같은 이유).
     root.style.removeProperty("--device-mm-per-dp");
