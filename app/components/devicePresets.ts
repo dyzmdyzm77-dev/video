@@ -66,7 +66,7 @@ export type DevicePreset = {
   /** iPhone Duo 의 자세 — 둘 사이를 오갈 때 접고 펴는 전환을 보여준다(duoFold.ts). */
   duo?: "folded" | "open";
   /** Z Fold 8 의 자세 — Duo 처럼 접고 펴는 전환을 보여준다(사용자 요청 2026-12-31).
-   *  duo 와 따로 둔다: duo 는 목업 몸체 색(티타늄)·레일까지 가르는 값이다. */
+   *  duo 와 따로 둔다: 몸체 두께가 달라 전환이 서로 다르다(duoFold.ts 의 BODIES). */
   zfold?: "folded" | "open";
 };
 
@@ -138,8 +138,10 @@ export const DEVICES: DevicePreset[] = [
   { w: 360, h: 780, r: 45, m: 10, label: "Custom", sub: "", chip: "Custom" },
 ];
 
-/** 최초 표시 기본 프리셋 — 기기 이름 없는 360×780(Custom). 목록에선 맨 아래다. */
-export const DEFAULT_PRESET = DEVICES.findIndex((d) => d.label === "Custom");
+/** 최초 표시 기본 프리셋 — Galaxy S26(목록 맨 위). 크기는 Custom 과 같은 360×780
+ *  이지만 처음 들어왔을 땐 실기기가 골라져 있어야 한다(사용자 지정 2026-12-31:
+ *  "최초로 진입했을 때는 Galaxy S26 으로 선택되게"). */
+export const DEFAULT_PRESET = DEVICES.findIndex((d) => d.sub === "Galaxy S26");
 
 /** 이 기기의 '1dp 가 몇 mm 인가'. 몸체 세로를 아는 기기는 세로를 기준으로 잡고
  *  (mmH 주석 참고), 아니면 가로를 쓴다. 둘 다 없으면 0 — 그때는 DeviceScaler 가
