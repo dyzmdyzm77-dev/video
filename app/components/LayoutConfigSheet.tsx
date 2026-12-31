@@ -92,7 +92,7 @@ export default function LayoutConfigSheet({
       {/* 시트. 기준 컨테이너가 안드로이드 시스템 네비 위에서 끝나 bottom:0 이면
           그 바로 위에 붙는다. */}
       <div
-        className={`absolute left-0 right-[var(--sheet-right,0px)] mx-auto flex max-h-[90%] w-full max-w-[480px] flex-col overflow-y-auto shadow-2xl transition-transform duration-300 ease-out ${
+        className={`absolute left-0 right-[var(--sheet-right,0px)] mx-auto flex max-h-[80%] w-full max-w-[480px] flex-col overflow-y-auto shadow-2xl transition-transform duration-300 ease-out ${
           open ? "pointer-events-auto" : ""
         }`}
         style={{

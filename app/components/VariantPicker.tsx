@@ -96,12 +96,17 @@ export default function VariantPicker({
       />
       {/* 시트 */}
       <div
-        className={`absolute left-0 right-[var(--sheet-right,0px)] mx-auto w-full max-w-[480px] flex max-h-[90%] flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
+        className={`absolute left-0 right-[var(--sheet-right,0px)] mx-auto w-full max-w-[480px] flex flex-col bg-white shadow-2xl transition-transform duration-300 ease-out ${
           open ? "pointer-events-auto" : ""
         }`}
         style={{
           bottom: 0,
-          paddingBottom: bottomInset,
+          // 높이 상한은 화면 세로의 80% — 넘치면 아래 목록만 구른다(사용자 지정
+          // 2026-12-31: "바텀시트 사이즈는 화면 세로폭의 80%야 넘어가면 스크롤처리야").
+          // 홈 인디케이터 자리(bottomInset)는 여기 시트가 아니라 **목록 스크롤 안쪽**에
+          // 준다. 시트에 주면 구르는 목록이 그 흰 띠 위에서 잘린다("하단에 그 여백이
+          // 또 가려졌네?") — 화면의 세로 목록과 같은 규칙이다(AGENTS.md).
+          maxHeight: BOTTOM_SHEET.maxHeight,
           paddingRight: SHEET_INSET,
           borderTopLeftRadius: `${BOTTOM_SHEET.radiusTop}px`,
           borderTopRightRadius: `${BOTTOM_SHEET.radiusTop}px`,
@@ -132,10 +137,12 @@ export default function VariantPicker({
           </button>
         </div>
 
-        {/* 목록 — 길어지면 여기만 구른다. */}
+        {/* 목록 — 길어지면 여기만 구른다. 아래 여백 32 에 홈 인디케이터 자리를 더해
+            끝까지 내리면 '기기 등록' 밑으로 그만큼 빈다. 스크롤바는 감춘다(앱의 다른
+            목록과 같은 규칙). */}
         <div
-          className="flex min-h-0 flex-col overflow-y-auto"
-          style={{ padding: "16px 20px 32px" }}
+          className="flex min-h-0 flex-col overflow-y-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{ padding: `16px 20px calc(32px + ${bottomInset})` }}
         >
           {GROUPS.map((g, gi) => (
             <section
