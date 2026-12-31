@@ -6,8 +6,7 @@
 // 목업을 피그마처럼 자유롭게 키우고 옮긴다(사용자 요청 2026-12-31: "초반에는 원래
 // 사이즈로 나오다가 확대 축소도 가능하고 스페이스바 눌렀을 때 드래그도 되도록").
 // 동작은 사용자가 준 다른 프로토타입의 틀을 그대로 따른다:
-//   · 100% = 실제 크기(모니터 위에서 실기기와 같은 물리 크기). 처음엔 트라이폴드가
-//     캔버스의 80% 를 채우는 배율로 뜬다(START_FILL).
+//   · 처음엔 100% 로 뜬다. 100% 는 실제 크기의 1.4 배다(아래 BASE_REAL).
 //   · ⌘/Ctrl + 휠(트랙패드 핀치) = 커서 자리 기준 확대/축소
 //   · 빈 곳에서 휠 = 이동, 스페이스 누른 채 끌기 = 이동
 //   · + / - = 화면 가운데 기준 10% 씩, Shift+1 = 맞춤, Shift+0 = 100%
@@ -33,29 +32,22 @@ const FIT_PAD_X = 48;
 const FIT_PAD_Y = 96;
 
 /**
- * 처음 배율의 기준 — **가장 큰 기기(Z TriFold)가 캔버스의 이만큼을 채우는 배율**을
- * 모든 기기에 똑같이 쓴다(사용자 지정 2026-12-31: "ZTriFold 사이즈 기준으로 먼저
- * 잡아, 걔가 좀 가득 찬 사이즈면 거기에 맞게 물리 사이즈 고려해서", "한 80%").
- * 100%(실제 크기)로 열면 모니터에 따라 360 폰이 창 높이를 거의 다 채웠다("초반에
- * 360 사이즈가 너무 크게 떠"). 배율이 기기마다 같으니 크기 비율은 실물 그대로다.
+ * 100% 의 기준 — **실제 크기의 1.4 배**다. 처음엔 이 크기(100%)로 뜬다.
+ *
+ * 실제 크기를 100% 로 두고 "트라이폴드가 캔버스의 80% 를 채우는 배율"로 열었더니
+ * 큰 모니터에서 150% 안팎으로 떴다. 사용자가 줄여 보고 고른 크기가 그때 표시로
+ * 140% 였고, 그 크기를 100% 로 부르기로 했다(사용자 지정 2026-12-31: "트라이폴드
+ * 140% 기준으로 잡으면 좋겠는데", "근데 왜 140%야? 그걸 100%로 잡아").
+ * 배율이 기기마다 같으니 기기끼리의 크기 비율은 실물 그대로다.
+ *
+ * 다만 창이 작아 그 크기의 트라이폴드가 캔버스의 BASE_FILL_MAX 를 넘으면 거기서
+ * 멈춘다 — 안 그러면 노트북 창에선 가장 큰 기기가 창 밖으로 나간 채로 열린다.
  * 셈은 DeviceScaler 가 한다(모니터 밀도를 거기서 안다) — 여기엔 값만 둔다.
  */
-export const START_FILL = 0.8;
+export const BASE_REAL = 1.4;
+export const BASE_FILL_MAX = 0.8;
 
-// auto = 아직 손으로 확대를 안 건드렸다. 그동안은 창 크기가 바뀌면 처음 배율도
-// 다시 잡는다(창을 키우면 같이 커진다). 한 번이라도 확대/축소하면 그 값을 지킨다.
-const view = { z: 1, x: 0, y: 0, auto: true };
-export const isAutoZoom = () => view.auto;
-
-/** 처음 배율을 싣는다(DeviceScaler 전용). 값이 바뀌었을 때만 알린다 — 알림을
- *  DeviceScaler 도 듣기 때문에, 늘 알리면 끝없이 돈다. */
-export function setAutoZoom(z: number) {
-  const to = Math.min(MAX, Math.max(MIN, z));
-  if (!view.auto || Math.abs(to - view.z) < 1e-4) return;
-  view.z = to;
-  document.documentElement.style.setProperty("--view-zoom", String(to));
-  window.dispatchEvent(new Event(VIEW_ZOOM_EVENT));
-}
+const view = { z: 1, x: 0, y: 0 };
 export const readViewZoom = () => view.z;
 
 let idle = 0;
@@ -118,7 +110,6 @@ function canvas() {
 export function zoomAt(px: number, py: number, to: number) {
   const z = Math.min(MAX, Math.max(MIN, to));
   if (Math.abs(z - view.z) < 1e-4) return;
-  view.auto = false;
   const before = bounds();
   view.z = z;
   commit();
@@ -159,9 +150,8 @@ export function panBy(dx: number, dy: number) {
   commit();
 }
 
-/** 100% — 실제 크기, 제자리. */
+/** 100% — 처음 크기, 제자리. */
 export function zoomReset() {
-  view.auto = false;
   view.z = 1;
   view.x = 0;
   view.y = 0;
@@ -170,7 +160,6 @@ export function zoomReset() {
 
 /** 맞춤 — 서 있는 기기가 전부 캔버스에 들어오는 가장 큰 배율, 제자리. */
 export function zoomFit() {
-  view.auto = false;
   view.x = 0;
   view.y = 0;
   commit();

@@ -74,6 +74,19 @@ export function useListLayout(
         if (on) vid.dataset.fill = "true";
         else delete vid.dataset.fill;
       };
+      // 영역 바로 뒤의 빈 칸([data-list-gap]) — Duo 레일에서 화면 아래 홈 인디케이터
+      // 자리(34)다. **가로 한 줄일 때만** 자리를 차지한다. 세로 2열은 세로 스크롤이라
+      // 이 칸이 스크롤러 밖에 있으면 목록이 그 위에서 잘린다(사용자 지적 2026-12-31:
+      // "듀오 접었을 때, 하단에 스크롤이 여백에 가려지네") — 그때는 칸을 접고 안이
+      // 같은 값을 스크롤 안쪽 여백으로 준다. 하단 12 여백과 같은 규칙이다.
+      // 여기서 켜고 끄는 이유: 판정은 '세로 2열이라면 받았을 높이'로 재야 하는데
+      // 칸이 React 상태(지난 판정)로 서 있으면 그 34 가 판정에 섞여, 같은 화면이
+      // 지난 배치에 따라 다르게 갈린다. 재기 전에 접고, 결과대로 다시 놓는다.
+      const tail = el.nextElementSibling as HTMLElement | null;
+      const gap = tail?.matches("[data-list-gap]") ? tail : null;
+      const gapShow = (on: boolean) => {
+        if (gap) gap.style.display = on ? "" : "none";
+      };
 
       if (!row && !pinned) {
         // 타일 행이 없고(감지 탭) 못 박지도 않는 안(A-1·B) — 감지 탭이 세로 타임라인이라
@@ -83,6 +96,7 @@ export function useListLayout(
         el.style.maxHeight = "";
         el.style.minHeight = motionH ? `${motionH}px` : "";
         videoFill(false);
+        gapShow(false);
         return;
       }
 
@@ -115,6 +129,7 @@ export function useListLayout(
       // availH 가 곧 세로 2열 후보의 높이라서, 그 상태로 재는 게 맞다.
       // 바닥까지 지우면 flex-basis 0 짜리 영역이 0 으로 붕괴해 측정이 망가진다.
       videoFill(false);
+      gapShow(false);
       el.style.flex = "";
       el.style.height = "";
       el.style.maxHeight = "";
@@ -144,6 +159,7 @@ export function useListLayout(
       const tileHv = (W - GAP) / 2 / RATIO; // 세로 2열 타일 높이(폭에서 나옴)
       const wide = availH < tileHv * LIST_VERTICAL_MIN_ROWS + GAP;
       setListWide(wide);
+      gapShow(wide);
 
       // 가로 한 줄일 때 타일 높이는 '최소 N개가 보이는' 폭에서 거꾸로 나온다
       // (layoutRules 의 LIST_MIN_VISIBLE). 행 높이를 그대로 채우게만 두면 좁은

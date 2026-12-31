@@ -53,6 +53,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
   버튼은 안 그린다. 레일은 콘텐츠 컬럼 밖의 **흰 칸**이다. 다만 바텀시트의 딤은 레일까지
   덮고, 접힘 세로에선 시트도 화면 폭을 다 채운다 — 시트는 `SheetLayer` 안에 둘 것.
   시트 아래 여백엔 `useSheetBottomInset()`(홈 인디케이터 34)을 더한다.
+  화면 아래 홈 인디케이터 자리(34)는 **세로로 구르는 목록에선 스크롤 안쪽 여백**이다 —
+  밖에 두면 목록이 그 위에서 잘린다(세로 2열 · 오른쪽 패널 둘 다). 가로 한 줄일 때만
+  목록 뒤 빈 칸(`[data-list-gap]`)으로 서고, 켜고 끄는 건 `useListLayout` 이다.
   판정·그리기는 `app/components/sideRail.tsx` 하나고, 적용은
   A-4 · A-4(수정01) · 홈이다(숨긴 안과 `AsIsPanel` 은 하단 탭 그대로).
   실제 Duo 도 같은 파일이 판정한다. **웹은 iOS 가 뗀 오른쪽 띠(시계·와이파이)에 못

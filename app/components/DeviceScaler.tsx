@@ -3,15 +3,14 @@
 import { useEffect } from "react";
 import { detectPxPerMm } from "./displayDensity";
 import {
-  START_FILL,
+  BASE_FILL_MAX,
+  BASE_REAL,
   VIEW_ZOOM_EVENT,
-  isAutoZoom,
   readViewZoom,
-  setAutoZoom,
 } from "./viewZoom";
 
 // 데스크톱 폰 목업/프레임의 배율(--device-scale)과 자리(--device-left ·
-// --device-bottom-pad)를 계산해 문서 루트에 설정한다. 배율은 '실제 크기 × 확대'다
+// --device-bottom-pad)를 계산해 문서 루트에 설정한다. 배율은 '실제 크기 × 기준(1.4) × 확대'다
 // (아래 apply). 기준 크기는 선택된 디바이스(--device-w/--device-h) + 사방 여백
 // (목업이 앱보다 사방 margin 만큼 큼). 창·디바이스·확대가 바뀌면 재계산한다.
 // (transform: scale 은 데스크톱 미디어쿼리에서만 적용되므로 모바일엔 영향 없음)
@@ -85,7 +84,7 @@ const PHYS_ANCHORS = [
   { min: 1080, outerDp: 1140, mm: 214.1 },
 ];
 
-// Z TriFold 펼침 몸체 세로(mm) — 처음 배율을 잡는 기준(viewZoom 의 START_FILL).
+// Z TriFold 펼침 몸체 세로(mm) — 100% 크기의 상한을 잡는 기준(viewZoom 의 BASE_FILL_MAX).
 const TRIFOLD_MM_H = 159.2;
 
 // 현재 폭이 속한 구간의 기준 기기 앵커.
@@ -167,13 +166,11 @@ export default function DeviceScaler() {
         anchor = Math.max(panel + 16 + margin * curScale, anchor);
         root.style.setProperty("--device-left", `${Math.round(anchor)}px`);
       };
-      // 배율 = 실제 크기 × 확대(--view-zoom). 창 크기에 맞춰 줄이지 않는다 — 100% 일 때
-      // 모니터 위에서 실기기와 같은 물리 크기로 보이고, 기기끼리의 크기 비율도 실물
-      // 그대로다(사용자 지정 2026-12-31: "각 디바이스 실제 사이즈 비율로 다 맞춰주고,
-      // 안의 뷰포트는 디바이스별로", "초반에는 원래 사이즈로 나오다가 확대 축소도"). 처음 배율만 예외다(아래 auto).
-      // 예전엔 가장 큰 기기(트라이폴드)가 창에 들어오게 줄여 그리는 '자동 맞춤'이
-      // 기본이고 실제 크기는 따로 켜는 모드였다. 지금은 맞춤이 확대의 한 값이다
-      // (viewZoom.ts 의 zoomFit).
+      // 배율 = 실제 크기 × 기준(base) × 확대. 기기마다 자기 실물 치수로 환산하고 같은
+      // 배율을 곱하므로 기기끼리의 크기 비율은 실물 그대로다(사용자 지정 2026-12-31:
+      // "각 디바이스 실제 사이즈 비율로 다 맞춰주고, 안의 뷰포트는 디바이스별로").
+      // 창 크기에 맞춰 기기마다 따로 줄이지 않는다 — 예전의 '자동 맞춤'은 없앴고,
+      // 맞춤은 확대의 한 값이다(viewZoom.ts 의 zoomFit).
       //
       // 밀도(1dp 가 몇 mm 인가)는 프리셋에 실기기 치수가 적혀 있으면 그걸 쓴다
       // (devicePresets 의 mm → DesktopVariantNav 가 --device-mm-per-dp 로 넘긴다).
@@ -188,19 +185,16 @@ export default function DeviceScaler() {
       const real = mmPerDp
         ? mmPerDp * cssPxPerMm
         : (a.mm * cssPxPerMm) / a.outerDp;
-      // 처음 배율 — 트라이폴드 몸체(펼침 214.1×159.2mm)가 캔버스 가로·세로의
-      // START_FILL 안에 들어오는 가장 큰 값. 손으로 확대하기 전까지만 따라간다.
-      if (isAutoZoom()) {
-        const big = PHYS_ANCHORS[PHYS_ANCHORS.length - 1];
-        setAutoZoom(
-          Math.min(
-            ((window.innerWidth - panel) * START_FILL) / (big.mm * cssPxPerMm),
-            (window.innerHeight * START_FILL) / (TRIFOLD_MM_H * cssPxPerMm),
-          ),
-        );
-      }
+      // 100% 의 크기 — 실제 크기의 BASE_REAL 배. 창이 작아 그 크기의 트라이폴드
+      // (펼침 214.1×159.2mm)가 캔버스의 BASE_FILL_MAX 를 넘으면 거기서 멈춘다.
+      const big = PHYS_ANCHORS[PHYS_ANCHORS.length - 1];
+      const base = Math.min(
+        BASE_REAL,
+        ((window.innerWidth - panel) * BASE_FILL_MAX) / (big.mm * cssPxPerMm),
+        (window.innerHeight * BASE_FILL_MAX) / (TRIFOLD_MM_H * cssPxPerMm),
+      );
       const zoom = readViewZoom();
-      const scale = real * zoom;
+      const scale = real * base * zoom;
       root.style.setProperty("--device-scale", String(scale));
       // 치수 눈금자(DeviceResizer)가 mm 라벨로 쓰도록 몸체 폭을 노출한다(확대와 무관).
       root.style.setProperty(

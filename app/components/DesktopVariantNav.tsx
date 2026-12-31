@@ -220,7 +220,7 @@ export default function DesktopVariantNav() {
     document.documentElement.dataset.showRuler = showRuler ? "true" : "false";
   }, [showRuler]);
 
-  // 지금 확대 배율(%) — 패널 아래 확대 줄에 적는다. 100% = 실제 크기(viewZoom.ts).
+  // 지금 확대 배율(%) — 패널 아래 확대 줄에 적는다. 100% = 처음 크기(viewZoom.ts 의 BASE_REAL).
   const zoom = useSyncExternalStore(subscribeViewZoom, readViewZoom, () => 1);
 
   // ?compare=1 이면 처음부터 비교 모드로 연다(platform·chrome 과 같은 방식).
@@ -853,7 +853,7 @@ export default function DesktopVariantNav() {
       </div>
 
       <div className="dvn-foot">
-        {/* 확대 — 100% 가 실제 크기다. 가운데 숫자를 누르면 100% 로 돌아간다. */}
+        {/* 확대 — 100% 가 처음 크기다. 가운데 숫자를 누르면 100% 로 돌아간다. */}
         <div className="dvn-zoom" role="group" aria-label="확대">
           <button type="button" title="축소 (-)" aria-label="축소" onClick={() => zoomStep(-1)}>
             −
@@ -861,7 +861,7 @@ export default function DesktopVariantNav() {
           <button
             type="button"
             className="dvn-zoom-pct"
-            title="실제 크기(100%)로 (Shift+0)"
+            title="처음 크기(100%)로 (Shift+0)"
             onClick={zoomReset}
           >
             {Math.round(zoom * 100)}%

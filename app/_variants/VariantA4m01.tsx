@@ -1529,10 +1529,15 @@ export default function VariantA4({
       {/* 하단 탭바 — 라이브·녹화 모드 모두에서 표시. Duo 레일이면 컬럼 밖 흰 칸에 서고,
           아래엔 홈 인디케이터 자리만 남는다. */}
       {sideRail.rail ? (
-        <div
-          className="mt-auto w-full flex-none"
-          style={{ height: `${SIDE_RAIL_BOTTOM}px` }}
-        />
+        // 단일 화면은 이 자리를 안 비운다 — ExpandedView 가 자기 안에서 처리한다.
+        // 아래 세로 2열 목록은 이 칸이 스크롤 밖에 있으면 그 위에서 잘린다(사용자
+        // 지적 2026-12-31: "듀오 접었을 때, 하단에 스크롤이 여백에 가려지네").
+        !(expandedIndex !== null && !cloudEventScreen) && (
+          <div
+            className="mt-auto w-full flex-none"
+            style={{ height: `${SIDE_RAIL_BOTTOM}px` }}
+          />
+        )
       ) : (
       <nav
         className="mx-auto mt-auto w-full border-t border-[#EBEBEB] bg-white"
@@ -2093,6 +2098,10 @@ function ExpandedView({
   // 상수(false)로 두고 아래 sidePanel 분기를 남겨 둔다 — 지우면 되돌리기가
   // 통째로 다시 쓰는 일이 되고, 이 안은 아직 A-4 에서 막 갈라져 나온 참이다.
   const sidePanel = false as boolean;
+  // 하단 탭바가 없는 Duo 레일에선 화면 아래 홈 인디케이터 자리(34)가 남는다. 세로 2열
+  // 목록은 그 값을 스크롤 안쪽 여백으로 받고, 가로 한 줄은 목록 뒤 빈 칸으로 받는다
+  // (A-4 와 같은 규칙 — useListLayout 의 gapShow 주석).
+  const panelBottomGap = useSideRail().rail ? SIDE_RAIL_BOTTOM : 0;
   // 레이아웃 기준은 app/components/layoutRules.ts 참고 — 단일 영상은 폭과 무관하게
   // 항상 16:9, 목록 방향은 안들이 공유하는 useListLayout 이 정한다.
   //
@@ -3002,6 +3011,8 @@ function ExpandedView({
           wide={listWide}
           kind={motionKind}
           onOpenKind={onOpenMotionKind}
+          // 세로일 때만 먹는다(가로 한 줄은 아래 빈 칸이 따로 선다).
+          bottomGap={panelBottomGap}
         />
       ) : (
       <div
@@ -3010,6 +3021,13 @@ function ExpandedView({
           listWide
             ? "flex min-h-0 flex-1 flex-col"
             : "flex min-h-0 flex-1 flex-col overflow-y-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        }
+        // Duo 레일의 홈 인디케이터 자리(34) — 세로 2열에선 스크롤 안쪽 여백이다.
+        // 끝까지 내리면 마지막 줄이 그 위로 올라오고, 그 전엔 목록이 바닥까지 보인다.
+        style={
+          listWide || !panelBottomGap
+            ? undefined
+            : { paddingBottom: `${panelBottomGap}px` }
         }
       >
 
@@ -3045,6 +3063,15 @@ function ExpandedView({
         layout={listWide ? "row" : "grid"}
       />
       </div>
+      {/* Duo 레일의 홈 인디케이터 자리. 가로 한 줄일 때만 선다 — 켜고 끄는 건
+          useListLayout 이다(거기 gapShow 주석). */}
+      {panelBottomGap > 0 && (
+        <div
+          data-list-gap
+          className="w-full flex-none"
+          style={{ height: `${panelBottomGap}px` }}
+        />
+      )}
     </>
   );
   // 오른쪽 세로 패널 본문 — A-2 그대로: 목록은 1열 세로 스크롤(타일 폭 = 패널 폭),
@@ -3151,6 +3178,7 @@ function MotionEventList({
   wide = false,
   inset = 20,
   thumbW = 96,
+  bottomGap = 0,
   kind = "all",
   onOpenKind,
 }: {
@@ -3171,6 +3199,8 @@ function MotionEventList({
   kind?: MotionKind;
   /** 유형 고르는 시트 열기. 안 넘기면 필터 줄을 안 그린다. */
   onOpenKind?: () => void;
+  /** 세로 목록 끝에 더 두는 스크롤 안쪽 여백(px) — Duo 레일의 홈 인디케이터 자리. */
+  bottomGap?: number;
 }) {
   const eventThumbs = useEventThumbs();
   const dragScroll = useDragScroll();
@@ -3310,6 +3340,7 @@ function MotionEventList({
   const list = (
     <div
       ref={scrollRef}
+      style={wide ? undefined : { paddingBottom: `${bottomGap}px` }}
       className={
         wide
           ? // 가로 한 줄 — 카드를 옆으로 나열하고 가로 스크롤. 좌우 여백(px-5)은

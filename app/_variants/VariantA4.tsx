@@ -1438,13 +1438,11 @@ export default function VariantA4({
       {/* 하단 탭바 — 라이브·녹화 모드 모두에서 표시. Duo 레일이면 컬럼 밖 흰 칸에 서고,
           아래엔 홈 인디케이터 자리만 남는다. */}
       {sideRail.rail ? (
-        // 오른쪽 세로 패널이 나온 단일 화면은 이 자리를 안 비운다 — 패널과 구분선이
-        // 바닥까지 가야 해서 ExpandedView 가 자기 안에서 처리한다.
-        !(
-          expandedIndex !== null &&
-          !cloudEventScreen &&
-          rawRatio >= SIDE_PANEL_RATIO
-        ) && (
+        // 단일 화면은 이 자리를 안 비운다 — ExpandedView 가 자기 안에서 처리한다.
+        // 오른쪽 세로 패널은 구분선·목록이 바닥까지 가야 하고, 아래 세로 2열 목록은
+        // 이 칸이 스크롤 밖에 있으면 그 위에서 잘린다(사용자 지적 2026-12-31: "듀오
+        // 접었을 때, 하단에 스크롤이 여백에 가려지네").
+        !(expandedIndex !== null && !cloudEventScreen) && (
           <div
             className="mt-auto w-full flex-none"
             style={{ height: `${SIDE_RAIL_BOTTOM}px` }}
@@ -2904,6 +2902,8 @@ function ExpandedView({
           wide={listWide}
           kind={motionKind}
           onOpenKind={onOpenMotionKind}
+          // 세로일 때만 먹는다(가로 한 줄은 아래 빈 칸이 따로 선다).
+          bottomGap={panelBottomGap}
         />
       ) : (
       <div
@@ -2912,6 +2912,13 @@ function ExpandedView({
           listWide
             ? "flex min-h-0 flex-1 flex-col"
             : "flex min-h-0 flex-1 flex-col overflow-y-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        }
+        // Duo 레일의 홈 인디케이터 자리(34) — 세로 2열에선 스크롤 안쪽 여백이다.
+        // 끝까지 내리면 마지막 줄이 그 위로 올라오고, 그 전엔 목록이 바닥까지 보인다.
+        style={
+          listWide || !panelBottomGap
+            ? undefined
+            : { paddingBottom: `${panelBottomGap}px` }
         }
       >
 
@@ -2947,6 +2954,15 @@ function ExpandedView({
         layout={listWide ? "row" : "grid"}
       />
       </div>
+      {/* Duo 레일의 홈 인디케이터 자리. 가로 한 줄일 때만 선다 — 켜고 끄는 건
+          useListLayout 이다(거기 gapShow 주석). */}
+      {panelBottomGap > 0 && (
+        <div
+          data-list-gap
+          className="w-full flex-none"
+          style={{ height: `${panelBottomGap}px` }}
+        />
+      )}
     </>
   );
   // 오른쪽 세로 패널 본문 — A-2 그대로: 목록은 1열 세로 스크롤(타일 폭 = 패널 폭),
