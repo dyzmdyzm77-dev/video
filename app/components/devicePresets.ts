@@ -83,11 +83,6 @@ export const presetFold = (
       : null;
 
 export const DEVICES: DevicePreset[] = [
-  { w: 360, h: 780, r: 45, m: 10, label: "360px", sub: "", chip: "360" },
-  { w: 480, h: 780, r: 29, m: 10, label: "480px", sub: "", chip: "480" },
-  { w: 620, h: 780, r: 29, m: 10, label: "620px", sub: "", chip: "620" },
-  { w: 780, h: 780, r: 29, m: 10, label: "780px", sub: "", chip: "780" },
-  { w: 1080, h: 780, r: 29, m: 10, label: "1080px", sub: "", chip: "1080" },
   {
     w: 360, h: 780, r: 45, m: 10, label: "360px", sub: "Galaxy S26",
     chip: "S26", mm: 70.5,
@@ -136,12 +131,15 @@ export const DEVICES: DevicePreset[] = [
     w: 951, h: 669, r: 76, rs: 55, m: 21, label: "951px", sub: "iPhone Duo(펼침)",
     chip: "Duo 펼침", mm: 164.6, mmH: 117.8, punch: "none", rail: "wide", duo: "open",
   },
+  // 기기 이름 없는 360×780 — 맨 아래, 바로 밑의 '직접 입력' 위에 선다.
+  // 예전엔 맨 위에 360 · 480 · 620 · 780 · 1080 다섯 폭이 있었다. 실기기 프리셋이
+  // 다 생겨 480 · 620 · 780 · 1080 은 지우고, 360 만 Custom 으로 이름을 바꿔 Duo
+  // 아래로 내렸다(사용자 지정 2026-12-31).
+  { w: 360, h: 780, r: 45, m: 10, label: "Custom", sub: "", chip: "Custom" },
 ];
 
-/** 최초 표시 기본 프리셋 — 제너릭 360px(이름 없는 첫 항목). */
-export const DEFAULT_PRESET = DEVICES.findIndex(
-  (d) => d.label === "360px" && d.sub === "",
-);
+/** 최초 표시 기본 프리셋 — 기기 이름 없는 360×780(Custom). 목록에선 맨 아래다. */
+export const DEFAULT_PRESET = DEVICES.findIndex((d) => d.label === "Custom");
 
 /** 이 기기의 '1dp 가 몇 mm 인가'. 몸체 세로를 아는 기기는 세로를 기준으로 잡고
  *  (mmH 주석 참고), 아니면 가로를 쓴다. 둘 다 없으면 0 — 그때는 DeviceScaler 가

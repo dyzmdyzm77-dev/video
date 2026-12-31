@@ -89,7 +89,7 @@ const COMPARE_COUNTS: { n: CompareCount; token: string; label: string }[] = [
 // '해상도'는 목록과 직접 입력(커스텀 px)이 한 묶음이다.
 type GroupKey = "variant" | "device";
 
-// 가로:세로 비율. 이름 없는 제너릭 폭 라벨에 "360px(6:13)"처럼 붙인다.
+// 가로:세로 비율. Custom 항목과 직접 입력 미리보기에 "6 : 13"처럼 붙인다.
 // 흔한 비율에 아주 가까우면(≤0.8%) 그 예쁜 비율을 쓰고(620×780→4:5 등),
 // 아니면 약분한 정수비를 그대로 쓴다(360→6:13, 1080→18:13 등).
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
@@ -768,7 +768,7 @@ export default function DesktopVariantNav() {
                       (사용자 지정 2026-09-04: "표시 기준은 실제 값으로 하고, 뷰포트는
                       각 디바이스별로 따로 표시"). 둘은 서로 환산되지 않는다 —
                       1 CSS px 의 물리 길이가 기기마다 달라서다.
-                      mm 를 모르는 제너릭 폭은 예전처럼 뷰포트+비율만 적는다. */}
+                      mm 를 모르는 Custom 은 뷰포트와 비율을 적는다. */}
                   <span className="dvn-label">
                     {presetSize(d) ? (
                       <>
@@ -776,7 +776,10 @@ export default function DesktopVariantNav() {
                         <span className="dvn-sub">{`${presetSize(d)} · ${d.w}×${d.h}`}</span>
                       </>
                     ) : (
-                      `${d.label}(${ratioText(d.w, d.h)})${d.sub ? ` · ${d.sub}` : ""}`
+                      <>
+                        {d.sub || d.label}
+                        <span className="dvn-sub">{`${d.w}×${d.h} · ${ratioText(d.w, d.h)}`}</span>
+                      </>
                     )}
                   </span>
                 </button>
