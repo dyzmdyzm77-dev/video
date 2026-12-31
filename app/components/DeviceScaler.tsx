@@ -260,8 +260,16 @@ export default function DeviceScaler() {
         (window.innerWidth - panel - 72) / TF_OUTER_W,
       );
       const canvasPxPerMm = sTF / (214.1 / TF_OUTER_W);
+      // 밀도는 프리셋에 실기기 치수가 적혀 있으면 그걸 쓴다(실제 사이즈 모드와 같은
+      // 값). 폭 구간표만 쓰면 모든 기기가 거의 한 밀도(0.186mm/dp)로 환산돼, 화면
+      // 밀도가 다른 기기가 틀어진다 — 폴드 8 은 접힘 752 · 펼침 704 로 CSS 높이가
+      // 달라서 **같은 몸체인데 접으면 6.6% 커 보였다**(사용자 지적 2026-12-31:
+      // "접었다 펼쳤다 사이즈가 왜 다른 거야 디바이스"). 접고 펴는 전환(duoFold.ts)이
+      // 생기면서 그 차이가 눈에 띄게 됐다. 구간표는 치수 없는 폭(제너릭 · 직접 입력)용.
+      const mmPerDp =
+        parseFloat(cs.getPropertyValue("--device-mm-per-dp")) || 0;
       const a = anchorFor(w);
-      const sPhys = (a.mm / a.outerDp) * canvasPxPerMm;
+      const sPhys = (mmPerDp || a.mm / a.outerDp) * canvasPxPerMm;
       const s = Math.max(0.1, Math.min(sPhys, sFit));
       root.style.setProperty("--device-scale", String(s));
       setAnchor(s);

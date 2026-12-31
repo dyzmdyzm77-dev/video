@@ -319,6 +319,9 @@ export default function DesktopVariantNav() {
     const m = w >= 1080 ? 30 : 10;
     // 가로 모드면 입력값도 눕혀서 적용한다(프리셋과 같은 규칙).
     const land = root.dataset.landscape === "true";
+    // 직접 입력은 실기기 치수가 없다 — 직전 프리셋의 밀도가 남아 있으면 배율이 그
+    // 기기 것으로 잡힌다(DeviceScaler). 크기보다 먼저 지운다(setPreset 과 같은 이유).
+    root.style.removeProperty("--device-mm-per-dp");
     root.style.setProperty("--device-w", `${land ? h : w}px`);
     root.style.setProperty("--device-h", `${land ? w : h}px`);
     root.style.setProperty("--device-radius", `${r}px`);
