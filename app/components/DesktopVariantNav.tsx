@@ -301,6 +301,8 @@ export default function DesktopVariantNav() {
     root.dataset.rail = d.rail ?? "";
     // iPhone Duo 인가 — 목업 몸체를 실물 색(티타늄)으로 칠한다(globals.css).
     root.dataset.duo = d.duo ?? "";
+    // Z Fold 8 인가 — 목업 테를 Duo 와 같은 금속으로 칠한다(globals.css).
+    root.dataset.zfold = d.zfold ?? "";
     // 이름 있는 실기기(sub)는 고정 규격이라 드래그 리사이즈를 잠근다. 이름 없는
     // 제너릭 폭(360/480/620/780/1080)만 자유롭게 드래그할 수 있다(CSS 가 참조).
     root.dataset.deviceLocked = d.sub ? "true" : "false";
@@ -336,6 +338,7 @@ export default function DesktopVariantNav() {
       w >= 1080 ? "trifold" : w >= 864 ? "fold8" : "center";
     root.dataset.rail = "";
     root.dataset.duo = "";
+    root.dataset.zfold = "";
     // 직접 입력(커스텀)은 자유 규격이라 드래그 허용.
     root.dataset.deviceLocked = "false";
     setActive(-1);

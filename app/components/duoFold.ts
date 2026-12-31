@@ -7,7 +7,8 @@ import type { FoldBody } from "./devicePresets";
 // ============================================================================
 // Duo 를 보고 만든 것을 Z Fold 8 도 같이 쓴다(사용자 요청 2026-12-31: "Z Fold 8 도
 // Duo 처럼"). 둘 다 바깥 화면에서 힌지가 왼쪽이고 덮개가 왼쪽으로 넘어가 펴지므로
-// 움직임은 똑같고, **몸체(두께·옆면 색)와 흐림 여부만** 기기별로 다르다 — 아래 BODIES.
+// 움직임은 똑같고, **몸체 두께와 아이폰에만 있는 것(안테나 띠·홈 인디케이터)만**
+// 기기별로 다르다 — 아래 BODIES. 옆면 금속·조명·흐림은 같다.
 // 해상도에서 Duo 접힘 ↔ 펼침을 오갈 때, 실제 Duo 가 펼쳐질 때 나오는 iOS 전환을
 // 흉내 낸다(사용자 요청 2026-12-31: "실제 듀오 인터렉션이 있을껄??"). 실기기에서는
 // iOS 가 직접 그리므로 여기는 목업에서만 돈다.
@@ -77,9 +78,8 @@ type Body = {
   bottomKeep: number;
   /** 안테나 띠를 그리는가. */
   antenna: boolean;
-  /** 도는 동안 화면이 흐려지는가. Duo 만 — 애플 제품 페이지의 연출이다. Z Fold 8 은
-   *  또렷한 채로 돈다(사용자 지정 2026-12-31: "ZFold 는 흐려짐 인터랙션은 안 넣어줘도
-   *  돼"). 어두워지는 것(빛)은 둘 다 그대로다. */
+  /** 도는 동안 화면이 흐려지는가 — 애플 제품 페이지의 연출이다. 지금은 둘 다 켠다
+   *  (Z Fold 8 은 한때 껐다가 사용자 지정 2026-12-31 로 다시 켰다). */
   blur: boolean;
   /** 전환 직후 iOS 홈 인디케이터를 잠깐 띄우는가(아래 flashHomeIndicator). */
   homeIndicator: boolean;
@@ -91,15 +91,15 @@ const BODIES: Record<FoldBody, Body> = {
     topLevel: 0.97, topMix: 0.9, bottomKeep: 0.4, antenna: true, blur: true,
     homeIndicator: true,
   },
-  // Z Fold 8 — 접으면 9.7mm 라 반쪽이 4.85(삼성 사양, 펼침은 4.5). 몸체는 무광
-  // 알루미늄이고 목업이 공용 짙은 회색(#2A2A2A, globals.css 의 .device-frame)이라,
-  // 정면을 본 면이 그 색(0.34)이 되게 잡았다 — 어긋나면 전환의 처음·끝이 튄다.
-  // 무광이라 반사는 밝은 실선 없이 완만하고, 위아래 조명 차이도 옅다.
+  // Z Fold 8 — 접으면 9.7mm 라 반쪽이 4.85(삼성 사양, 펼침은 4.5). **두께만 제 값이고
+  // 옆면의 금속·조명·흐림은 Duo 와 똑같다**(사용자 지정 2026-12-31: "ZFold8 도 그냥
+  // 이펙트 넣어주고, 그 두께에 빛 이런 거 듀오랑 동일하게"). 처음엔 무광 알루미늄에
+  // 흐림 없이 뒀다가 되돌렸다. 목업 테도 같은 금속으로 칠한다(globals.css 의
+  // data-zfold) — 전환의 옆면과 색이 어긋나면 처음·끝이 튄다.
+  // 안테나 띠와 홈 인디케이터는 아이폰 것이라 안 그린다.
   zfold8: {
-    thickMm: 4.85,
-    metal: [[0, 0.34], [15, 0.36], [30, 0.44], [42, 0.5], [55, 0.36], [70, 0.24], [90, 0.14]],
-    dark: [14, 14, 15], light: [96, 97, 100],
-    topLevel: 0.7, topMix: 0.3, bottomKeep: 0.8, antenna: false, blur: false,
+    thickMm: 4.85, metal: METAL, dark: METAL_DARK, light: METAL_LIGHT,
+    topLevel: 0.97, topMix: 0.9, bottomKeep: 0.4, antenna: false, blur: true,
     homeIndicator: false,
   },
 };

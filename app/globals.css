@@ -2182,6 +2182,9 @@ html[data-landscape="true"] .asis-frame[data-punch="corner"] .punch-hole {
    색은 duoFold.ts 가 그리는 금속(METAL_DARK ~ METAL_LIGHT)과 어긋나면 전환의 처음·끝이 튄다.
    비교 자리는 Duo 에만 있는 구멍 값(corner · none)으로 알아본다. */
 html:is([data-duo="folded"], [data-duo="open"]) .device-frame,
+/* Z Fold 8 도 같은 금속이다(사용자 지정 2026-12-31: "두께에 빛 이런 거 듀오랑
+   동일하게") — 전환에서 보이는 옆면이 Duo 와 같아서, 테가 짙은 회색이면 처음·끝이 튄다. */
+html:is([data-zfold="folded"], [data-zfold="open"]) .device-frame,
 .asis-frame:is([data-punch="corner"], [data-punch="none"]) {
   background: linear-gradient(
     to bottom,
