@@ -37,7 +37,10 @@ const MONTH_ROW_W = 320;
 /** 시간 휠 한 줄 — 글자 줄높이(32×1.3) + 간격 32. */
 const WHEEL_ROW = 74;
 /** 시트가 놓인 화면이 이보다 낮으면 간격과 칸을 줄인다(접힘 가로 · 가로로 눕힌 폰).
- *  시안 높이는 554, 여섯 줄짜리 달이면 598 이고 시트는 화면의 95% 까지 쓴다. */
+ *  시안 높이는 554, 여섯 줄짜리 달이면 598 이다. 시트는 화면의 80% 까지만 쓰고
+ *  (BOTTOM_SHEET.maxHeight — 예전엔 95% 였다) 넘치면 본문(달력)이 구른다. 그래서
+ *  이 값 위에서도 달력이 구르는 화면이 있다(Duo · 여섯 줄 달의 S26) — 사용자가
+ *  그렇게 정했다(2026-12-31: "80%로 내려"). 줄이는 건 여전히 낮은 화면에서만이다. */
 const COMPACT_BELOW = 630;
 
 const midnight = (ms: number) => {
@@ -158,13 +161,14 @@ export default function DateTimePickerSheet({
         onClick={onClose}
       />
       <div
-        className={`absolute left-0 right-[var(--sheet-right,0px)] mx-auto flex max-h-[95%] w-full max-w-[480px] flex-col shadow-2xl transition-transform duration-300 ease-out ${
+        className={`absolute left-0 right-[var(--sheet-right,0px)] mx-auto flex w-full max-w-[480px] flex-col shadow-2xl transition-transform duration-300 ease-out ${
           open ? "pointer-events-auto" : ""
         }`}
         style={{
           // 시트의 기준 컨테이너(콘텐츠 컬럼)가 안드로이드 시스템 네비 위에서 끝나므로
           // bottom:0 이면 시스템 네비 바로 위에 딱 붙는다(앱 탭바는 시트가 덮어도 됨).
           bottom: 0,
+          maxHeight: BOTTOM_SHEET.maxHeight,
           backgroundColor: BOTTOM_SHEET.bg,
           borderTopLeftRadius: `${BOTTOM_SHEET.radiusTop}px`,
           borderTopRightRadius: `${BOTTOM_SHEET.radiusTop}px`,
