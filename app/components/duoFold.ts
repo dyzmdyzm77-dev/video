@@ -97,9 +97,12 @@ type Body = {
 };
 const BODIES: Record<FoldBody, Body> = {
   // 애플이 공개한 3D 모델에서 바깥 화면 면과 힌지 축 사이가 5.5mm 다.
+  // 안테나 띠(옆면 위아래의 무광 띠 둘)는 뺐다(사용자 지정 2026-12-31: "듀오 목업
+  // 옆면에 나오는 띠 없애줘, 너무 어색해 … 위아래로 두 개 있네"). 실물엔 있지만
+  // 넘어가는 잠깐 동안 금속 위에 토막 둘이 떠 보인다.
   duo: {
     thickMm: 5.5, metal: METAL, dark: METAL_DARK, light: METAL_LIGHT,
-    topLevel: 0.97, topMix: 0.9, bottomKeep: 0.4, antenna: true, blur: true,
+    topLevel: 0.97, topMix: 0.9, bottomKeep: 0.4, antenna: false, blur: true,
     homeIndicator: true,
   },
   // Z Fold 8 — 접으면 9.7mm 라 반쪽이 4.85(삼성 사양, 펼침은 4.5). **두께만 제 값이고
