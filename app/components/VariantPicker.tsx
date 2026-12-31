@@ -1,35 +1,36 @@
 "use client";
 
 import { BASE } from "../basePath";
-import {
-  requestVariant,
-  VARIANT_LABEL,
-  VISIBLE_VARIANTS,
-  type VariantKey,
-} from "./variantRoute";
+import { CONTRACT_SITES } from "./contractSites";
+import { type VariantKey } from "./variantRoute";
 import { SHEET_INSET, useSheetBottomInset } from "./sideRail";
 
-// 상단 제목(안 이름 — VARIANT_LABEL)을 누르면 뜨는 바텀시트.
-// 개선안(A-1 ~ A-4) 사이를 전환한다. 현재 보고 있는 안에는 체크 표시.
+// 상단 제목을 누르면 뜨는 바텀시트 — **계약처 목록**이다.
+//
+// 예전엔 개선안(A-1 ~ A-4) 사이를 오가는 '화면안 선택' 시트였다. 내놓는 안이
+// A-4 하나로 줄어(variantRoute 의 VISIBLE_VARIANTS) 고를 게 없어졌고, 실제 앱에서
+// 이 자리는 계약처를 고르는 곳이라 그걸로 바꿨다(사용자 지정 2026-12-31: "건물 선택
+// 바텀시트처럼 해줄 수 있어? 목록은 그냥 계약처로 바꿔주고, 전체 그 부분만 넣어서").
+// 안 전환은 기기 위 칩과 좌측 패널에 그대로 있다.
+//
+// 모양은 사용자가 준 다른 프로토타입(블루스캔)의 '건물 선택' 시트를 재서 옮겼다
+// (360 기준): 윗모서리 10 · 제목 20 굵게(위에서 20) · 닫기 24 · 제목 아래 24 ·
+// 한 줄 48 · 글자 16 보통 굵기 #333 · 줄 사이 선 없음 · 고른 표시(체크·파랑) 없음 ·
+// 아래 40. 누르면 닫힌다 — 거기도 고르면 그냥 돌아간다.
+// 파일·컴포넌트 이름과 props 는 그대로 뒀다 — 다섯 안이 전부 이 이름으로 부른다.
 
-// 무엇을 내놓을지는 VISIBLE_VARIANTS 가 정한다(variantRoute.ts).
+const ROWS = ["전체", ...CONTRACT_SITES];
 
 export default function VariantPicker({
   open,
-  current,
   onClose,
-  onSelect,
-  platform,
 }: {
   open: boolean;
-  current: VariantKey;
   onClose: () => void;
-  /** 고른 안을 어디에 반영할지. 안 주면 '지금 보고 있는 안'을 바꾼다.
-   *  비교 프레임 안에서 열린 시트는 여기로 '비교 대상'을 바꾼다 — 안 그러면
-   *  왼쪽에서 고른 게 오른쪽(원안)을 바꿔 버린다(사용자 지적). */
+  /** 아래 셋은 '화면안 선택' 시절의 값이다. 지금은 안 쓴다 — 호출부(다섯 안)가
+   *  전부 넘기고 있어 시그니처만 남겨 둔다. */
+  current?: VariantKey;
   onSelect?: (v: VariantKey) => void;
-  /** 지금은 안 쓴다 — 안 전환이 URL 을 안 건드리므로 쿼리를 다시 붙일 일이 없다.
-   *  호출부(세 안)가 전부 넘기고 있어 시그니처만 남겨 둔다. */
   platform?: "android" | "ios";
 }) {
   const bottomInset = useSheetBottomInset();
@@ -63,13 +64,16 @@ export default function VariantPicker({
           boxShadow: open ? undefined : "none",
         }}
       >
-        {/* 헤더 */}
+        {/* 헤더 — 제목 줄 26, 위 20 · 아래 24. */}
         <div
-          className="flex items-center justify-between"
-          style={{ height: "74px", padding: "0 20px" }}
+          className="flex flex-none items-center justify-between"
+          style={{ padding: "20px 20px 24px" }}
         >
-          <h2 className="text-[20px] font-bold leading-none text-neutral-900">
-            화면안 선택
+          <h2
+            className="text-[20px] font-bold"
+            style={{ lineHeight: "26px", color: "#111111" }}
+          >
+            계약처
           </h2>
           <button
             type="button"
@@ -81,53 +85,22 @@ export default function VariantPicker({
           </button>
         </div>
 
-        {/* 옵션 목록 */}
-        <div className="flex flex-col" style={{ padding: "0 20px 24px" }}>
-          {VISIBLE_VARIANTS.map((key) => {
-            const selected = key === current;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => {
-                  if (selected) onClose();
-                  else if (onSelect) onSelect(key);
-                  // URL 을 안 건드리고 같은 화면 안에서 안만 갈아끼운다(AppShell).
-                  // 예전엔 router.push 로 라우트를 옮겼는데, iOS 사파리가 URL 이
-                  // 바뀔 때마다 접혀 있던 툴바를 다시 펼치고 이 앱은 스크롤이
-                  // 없어 그게 다시 안 접혔다(variantRoute.ts).
-                  else requestVariant(key);
-                }}
-                className="flex items-center justify-between border-b border-neutral-100 text-left"
-                style={{ height: "56px" }}
-              >
-                <span
-                  className="text-[16px] leading-none"
-                  style={{
-                    color: selected ? "#1D6CEB" : "#262626",
-                    fontWeight: selected ? 700 : 500,
-                  }}
-                >
-                  {VARIANT_LABEL[key]}
-                </span>
-                {selected && (
-                  <svg
-                    width="22"
-                    height="22"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="#1D6CEB"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
-                  >
-                    <path d="M5 12.5l4.5 4.5L19 7" />
-                  </svg>
-                )}
-              </button>
-            );
-          })}
+        {/* 목록 — 길어지면 여기만 구른다. */}
+        <div
+          className="flex min-h-0 flex-col overflow-y-auto"
+          style={{ paddingBottom: "40px" }}
+        >
+          {ROWS.map((name) => (
+            <button
+              key={name}
+              type="button"
+              onClick={onClose}
+              className="flex flex-none items-center text-left text-[16px] font-normal"
+              style={{ height: "48px", padding: "0 20px", color: "#333333" }}
+            >
+              {name}
+            </button>
+          ))}
         </div>
       </div>
     </div>

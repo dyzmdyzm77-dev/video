@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
 import { BASE } from "../basePath";
+import { CONTRACT_SITES } from "./contractSites";
 import DateTimePickerSheet from "./DateTimePickerSheet";
 import {
   BUTTON,
@@ -70,12 +71,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 // 아래 '이전 이벤트 더 보기'로 이만큼씩 늘린다.
 const PAGE = 60;
 
-// 계약처 — 한 계정이 여러 사업장을 보는 경우다. 첫 칸은 안들의 상단 바에 적힌
-// 그 이름이다(AppHeader 의 "에스원 본사 · N1234567") — 지금 보고 있는 곳이
-// 목록에 없으면 필터가 남의 것처럼 보인다.
-// 카메라는 안이 prop 으로 넘기는데(안마다 CAMERAS 가 다를 수 있어서) 계약처는
-// 네 안이 같은 값을 쓰므로 여기 둔다.
-const CONTRACT_SITES = ["에스원 본사", "에스원 판교R&D센터", "에스원 부산지사"];
+// 계약처 목록은 contractSites.ts — 카메라는 안이 prop 으로 넘기는데(안마다 CAMERAS 가
+// 다를 수 있어서) 계약처는 네 안이 같은 값을 쓴다.
 
 // 목록은 격자다(사용자 지정 2026-09-02: "그거 목록 2줄로 바꿔. 지금 한줄인데").
 // 한 줄에 하나씩 가로로 눕히던 카드를, 썸네일 위 · 글자 아래인 세로 카드로 바꿨다.
